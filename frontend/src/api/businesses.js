@@ -2,7 +2,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 /**
  * Fetch approved public businesses from the Django REST API.
- * Returns an empty list if the API is not yet connected or returns no records.
+ * Throws meaningful errors on HTTP, format, or network failures.
  */
 export async function fetchPublicBusinesses({ query = '', category = 'all', city = '', signal } = {}) {
   const params = new URLSearchParams();
@@ -13,31 +13,42 @@ export async function fetchPublicBusinesses({ query = '', category = 'all', city
   const queryString = params.toString();
   const url = `${API_BASE_URL}/api/businesses/${queryString ? `?${queryString}` : ''}`;
 
+  let response;
   try {
-    const response = await fetch(url, {
+    response = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal,
     });
-
-    if (!response.ok) {
-      return [];
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw err;
     }
-
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      return [];
-    }
-
-    const data = await response.json();
-    if (Array.isArray(data)) {
-      return data;
-    }
-    if (data && Array.isArray(data.results)) {
-      return data.results;
-    }
-    return [];
-  } catch {
-    return [];
+    throw new Error('Network error: Unable to reach the server.');
   }
+
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}.`);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Invalid server response: Expected JSON data.');
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('Invalid server response: Could not parse JSON.');
+  }
+
+  if (Array.isArray(data)) {
+    return data;
+  }
+  if (data && Array.isArray(data.results)) {
+    return data.results;
+  }
+
+  throw new Error('Invalid response format: Expected a list of businesses.');
 }

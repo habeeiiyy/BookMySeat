@@ -1,11 +1,13 @@
-import { MapPin, ArrowRight, SearchX, Store } from 'lucide-react';
+import { MapPin, ArrowRight, SearchX, Store, AlertCircle, RotateCw } from 'lucide-react';
 import CategoryCoverFallback from './CategoryCoverFallback';
 
 export default function BusinessGrid({
   businesses,
   isLoading,
+  apiError,
   hasActiveFilters,
   onClearFilters,
+  onRetry,
   onViewDetails,
 }) {
   return (
@@ -19,7 +21,7 @@ export default function BusinessGrid({
             Discover Businesses
           </h2>
 
-          {businesses.length > 0 && (
+          {!apiError && businesses.length > 0 && (
             <a
               href="#explore"
               onClick={(e) => {
@@ -51,6 +53,29 @@ export default function BusinessGrid({
               </div>
             ))}
           </div>
+        ) : apiError ? (
+          <div
+            role="alert"
+            className="mt-6 flex flex-col items-center justify-center rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] px-6 py-14 text-center"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FCECEC] text-[#B94646]">
+              <AlertCircle className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-[16px] leading-[22px] font-bold tracking-[-0.1px] text-[#202033]">
+              Unable to load businesses.
+            </h3>
+            <p className="mt-1.5 max-w-[420px] text-[14px] leading-[20px] text-[#6E6E82]">
+              The server may be unavailable right now. Please check your connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-5 inline-flex items-center gap-2 rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
+            >
+              <RotateCw className="h-4 w-4" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
         ) : businesses.length === 0 ? (
           hasActiveFilters ? (
             <div className="mt-6 flex flex-col items-center justify-center rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] px-6 py-14 text-center">
@@ -71,7 +96,6 @@ export default function BusinessGrid({
             </div>
           ) : (
             <div className="mt-6 flex flex-col items-center justify-center rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] px-6 py-16 text-center">
-              {/* Subtle storefront & calendar illustration */}
               <div className="relative flex h-20 w-20 items-center justify-center rounded-[16px] border border-[#E6E8F0] bg-[#F8F9FC]">
                 <div className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#EFEDFE] text-[#655CD0]">
                   <Store className="h-6 w-6" strokeWidth={2} aria-hidden="true" />

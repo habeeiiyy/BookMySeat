@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Navbar from './components/Navbar';
 import HeroSearch from './components/HeroSearch';
 import CategorySection from './components/CategorySection';
@@ -12,30 +12,49 @@ export default function App() {
   const [city, setCity] = useState('');
   const [businesses, setBusinesses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [notice, setNotice] = useState('');
+  const noticeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
 
     setIsLoading(true);
+    setApiError(null);
+
     fetchPublicBusinesses({
       query,
       category,
       city,
       signal: controller.signal,
-    }).then((results) => {
-      if (active) {
+    })
+      .then((results) => {
+        if (!active) return;
         setBusinesses(results);
         setIsLoading(false);
-      }
-    });
+      })
+      .catch((err) => {
+        if (!active || err.name === 'AbortError') return;
+        setBusinesses([]);
+        setApiError(err.message || 'Unable to load businesses.');
+        setIsLoading(false);
+      });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [query, category, city]);
+  }, [query, category, city, retryCount]);
 
   const hasActiveFilters = query.trim() !== '' || category !== 'all' || city.trim() !== '';
 
@@ -53,10 +72,16 @@ export default function App() {
     handleNavigate('explore');
   };
 
+  const handleRetry = () => {
+    setRetryCount((count) => count + 1);
+  };
+
   const showNotice = (message) => {
     setNotice(message);
-    window.clearTimeout(window.__bmsNoticeTimer);
-    window.__bmsNoticeTimer = window.setTimeout(() => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = setTimeout(() => {
       setNotice('');
     }, 3200);
   };
@@ -94,8 +119,10 @@ export default function App() {
         <BusinessGrid
           businesses={businesses}
           isLoading={isLoading}
+          apiError={apiError}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={handleClearFilters}
+          onRetry={handleRetry}
           onViewDetails={(biz) =>
             showNotice(`Viewing details for "${biz.name}" will open the business detail page.`)
           }
