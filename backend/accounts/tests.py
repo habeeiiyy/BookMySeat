@@ -96,3 +96,68 @@ class RegisterAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         for field in ('username', 'email', 'first_name', 'last_name', 'password', 'confirm_password'):
             self.assertIn(field, response.data)
+
+
+class LoginAPITests(APITestCase):
+    def setUp(self):
+        self.login_url = reverse('auth-login')
+        self.user = User.objects.create_user(
+            username='loginuser',
+            email='loginuser@example.com',
+            first_name='Zaid',
+            last_name='Ali',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+
+    def test_successful_login(self):
+        payload = {
+            'username': 'loginuser',
+            'password': 'StrongPassword!2026',
+        }
+        response = self.client.post(self.login_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+        self.assertTrue(response.data['access'])
+        self.assertTrue(response.data['refresh'])
+        self.assertEqual(
+            response.data['user'],
+            {
+                'id': self.user.id,
+                'username': 'loginuser',
+                'email': 'loginuser@example.com',
+                'first_name': 'Zaid',
+                'last_name': 'Ali',
+                'role': User.Role.CUSTOMER,
+            },
+        )
+        self.assertNotIn('password', response.data['user'])
+
+    def test_invalid_password_fails(self):
+        payload = {
+            'username': 'loginuser',
+            'password': 'WrongPassword!2026',
+        }
+        response = self.client.post(self.login_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIn('detail', response.data)
+
+    def test_nonexistent_user_fails(self):
+        payload = {
+            'username': 'unknownuser',
+            'password': 'StrongPassword!2026',
+        }
+        response = self.client.post(self.login_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIn('detail', response.data)
+
+    def test_missing_credentials_fails(self):
+        response = self.client.post(self.login_url, {}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('username', response.data)
+        self.assertIn('password', response.data)

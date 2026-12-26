@@ -1,7 +1,9 @@
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
 
@@ -70,3 +72,44 @@ class RegisterSerializer(serializers.ModelSerializer):
             password=password,
             role=User.Role.CUSTOMER,
         )
+
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(required=True, allow_blank=False)
+    password = serializers.CharField(
+        write_only=True,
+        required=True,
+        allow_blank=False,
+        style={'input_type': 'password'},
+    )
+
+    def validate(self, attrs):
+        username = attrs.get('username')
+        password = attrs.get('password')
+
+        user = authenticate(
+            request=self.context.get('request'),
+            username=username,
+            password=password,
+        )
+
+        if user is None:
+            raise AuthenticationFailed('Invalid username or password.')
+
+        if not user.is_active:
+            raise AuthenticationFailed('User account is disabled.')
+
+        refresh = RefreshToken.for_user(user)
+
+        return {
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+                'role': user.role,
+            },
+        }
