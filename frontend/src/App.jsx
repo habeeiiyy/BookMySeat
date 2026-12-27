@@ -5,6 +5,8 @@ import CategorySection from './components/CategorySection';
 import BusinessGrid from './components/BusinessGrid';
 import LoginPage from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
+import BusinessRegisterPage from './components/BusinessRegisterPage';
+import RoleGuard from './components/RoleGuard';
 import Footer from './components/Footer';
 import { fetchPublicBusinesses } from './api/businesses';
 import { fetchCurrentUser } from './api/auth';
@@ -16,6 +18,7 @@ export default function App() {
   const [view, setView] = useState('home');
   const [currentUser, setCurrentUser] = useState(null);
   const [loginSuccessMessage, setLoginSuccessMessage] = useState('');
+  const [loginInfoMessage, setLoginInfoMessage] = useState('');
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -127,6 +130,22 @@ export default function App() {
     setRetryCount((count) => count + 1);
   };
 
+  const openLogin = (infoMessage = '') => {
+    setLoginSuccessMessage('');
+    setLoginInfoMessage(infoMessage);
+    setView('login');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCreateBusinessClick = () => {
+    if (!currentUser) {
+      openLogin('Please sign in with a customer account to register your business.');
+      return;
+    }
+    setView('register-business');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleLoginSuccess = async ({ access, refresh, user }) => {
     localStorage.setItem(ACCESS_TOKEN_KEY, access);
     localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
@@ -139,13 +158,22 @@ export default function App() {
     }
 
     setLoginSuccessMessage('');
+    setLoginInfoMessage('');
     setView('home');
     showNotice('Signed in successfully.');
   };
 
   const handleRegisterSuccess = () => {
+    setLoginInfoMessage('');
     setLoginSuccessMessage('Account created successfully. Please sign in.');
     setView('login');
+  };
+
+  const handleAuthExpired = () => {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    setCurrentUser(null);
+    openLogin('Your session has expired. Please sign in again.');
   };
 
   const handleLogout = () => {
@@ -161,32 +189,43 @@ export default function App() {
       <Navbar
         currentUser={currentUser}
         onNavigate={handleNavigate}
-        onLoginClick={() => {
-          setLoginSuccessMessage('');
-          setView('login');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onLoginClick={() => openLogin('')}
+        onCreateBusinessClick={handleCreateBusinessClick}
         onLogoutClick={handleLogout}
-        onActionNotice={(label) =>
-          showNotice(`${label} will be connected in an upcoming milestone.`)
-        }
       />
 
       <main className="flex-1">
         {view === 'login' ? (
           <LoginPage
             successMessage={loginSuccessMessage}
+            infoMessage={loginInfoMessage}
             onSuccess={handleLoginSuccess}
             onSwitchToRegister={() => {
               setLoginSuccessMessage('');
+              setLoginInfoMessage('');
               setView('register');
             }}
           />
         ) : view === 'register' ? (
           <RegisterPage
             onSuccess={handleRegisterSuccess}
-            onSwitchToLogin={() => setView('login')}
+            onSwitchToLogin={() => openLogin('')}
           />
+        ) : view === 'register-business' ? (
+          <RoleGuard
+            user={currentUser}
+            requiredRole="customer"
+            onLoginClick={() =>
+              openLogin('Please sign in with a customer account to register your business.')
+            }
+            onBackHome={() => setView('home')}
+          >
+            <BusinessRegisterPage
+              accessToken={localStorage.getItem(ACCESS_TOKEN_KEY)}
+              onAuthExpired={handleAuthExpired}
+              onBackHome={() => setView('home')}
+            />
+          </RoleGuard>
         ) : (
           <>
             <HeroSearch
@@ -226,11 +265,7 @@ export default function App() {
 
       <Footer
         onNavigate={handleNavigate}
-        onLoginClick={() => {
-          setLoginSuccessMessage('');
-          setView('login');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onLoginClick={() => openLogin('')}
         onActionNotice={(label) =>
           showNotice(`${label} page will be added in an upcoming release.`)
         }

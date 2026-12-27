@@ -5,8 +5,8 @@ export default function Navbar({
   currentUser,
   onNavigate,
   onLoginClick,
+  onCreateBusinessClick,
   onLogoutClick,
-  onActionNotice,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -92,6 +92,13 @@ export default function Navbar({
               </span>
               <button
                 type="button"
+                onClick={onCreateBusinessClick}
+                className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
+              >
+                Create Your Business
+              </button>
+              <button
+                type="button"
                 onClick={onLogoutClick}
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3.5 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#B94646] hover:bg-[#FCECEC] hover:text-[#B94646] cursor-pointer"
               >
@@ -110,7 +117,7 @@ export default function Navbar({
               </button>
               <button
                 type="button"
-                onClick={() => onActionNotice('Create Your Business')}
+                onClick={onCreateBusinessClick}
                 className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
               >
                 Create Your Business
@@ -167,6 +174,16 @@ export default function Navbar({
                   type="button"
                   onClick={() => {
                     setMobileOpen(false);
+                    onCreateBusinessClick();
+                  }}
+                  className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
+                >
+                  Create Your Business
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
                     onLogoutClick();
                   }}
                   className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#B94646] hover:bg-[#FCECEC] transition-colors duration-120 cursor-pointer"
@@ -190,7 +207,7 @@ export default function Navbar({
                   type="button"
                   onClick={() => {
                     setMobileOpen(false);
-                    onActionNotice('Create Your Business');
+                    onCreateBusinessClick();
                   }}
                   className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
                 >

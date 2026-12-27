@@ -52,3 +52,53 @@ export async function fetchPublicBusinesses({ query = '', category = 'all', city
 
   throw new Error('Invalid response format: Expected a list of businesses.');
 }
+
+
+/**
+ * Register a new business for the authenticated customer.
+ * Sends only the registration fields; owner and status are set by Django.
+ */
+export async function registerBusiness(payload, accessToken) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/businesses/register/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    const err = new Error('Network error: Unable to reach the server.');
+    err.status = 0;
+    throw err;
+  }
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const message =
+      (data && typeof data.detail === 'string' && data.detail) ||
+      (response.status === 401
+        ? 'Your session has expired. Please sign in again.'
+        : response.status === 403
+          ? 'You do not have permission to register a business.'
+          : 'Unable to register business. Please check the form and try again.');
+    const err = new Error(message);
+    err.status = response.status;
+    err.fieldErrors = data && typeof data === 'object' ? data : {};
+    throw err;
+  }
+
+  return data;
+}

@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { Eye, EyeOff, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { loginUser } from '../api/auth';
 
-export default function LoginPage({ onSuccess, onSwitchToRegister, successMessage }) {
+export default function LoginPage({
+  onSuccess,
+  onSwitchToRegister,
+  successMessage,
+  infoMessage,
+}) {
   const [form, setForm] = useState({ username: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,6 +63,16 @@ export default function LoginPage({ onSuccess, onSwitchToRegister, successMessag
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{successMessage}</span>
+            </div>
+          )}
+
+          {infoMessage && (
+            <div
+              role="status"
+              className="mt-4 flex items-start gap-2.5 rounded-[8px] bg-[#EFEDFE] px-3.5 py-2.5 text-[13px] font-medium text-[#655CD0]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{infoMessage}</span>
             </div>
           )}
 
