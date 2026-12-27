@@ -209,3 +209,83 @@ class MeAPITests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION='Bearer invalid.jwt.token')
         response = self.client.get(self.me_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+from rest_framework.response import Response
+from rest_framework.test import APIRequestFactory
+from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from .permissions import IsAdminRole, IsBusinessOwner, IsCustomer
+
+
+class _CustomerTestView(APIView):
+    permission_classes = [IsCustomer]
+
+    def get(self, request):
+        return Response({'ok': True})
+
+
+class _BusinessOwnerTestView(APIView):
+    permission_classes = [IsBusinessOwner]
+
+    def get(self, request):
+        return Response({'ok': True})
+
+
+class _AdminTestView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        return Response({'ok': True})
+
+
+class RolePermissionTests(APITestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.customer = User.objects.create_user(
+            username='perm_customer',
+            email='perm_customer@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.owner = User.objects.create_user(
+            username='perm_owner',
+            email='perm_owner@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.BUSINESS_OWNER,
+        )
+        self.admin = User.objects.create_user(
+            username='perm_admin',
+            email='perm_admin@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.ADMIN,
+        )
+
+    def _call_view(self, view_cls, user=None):
+        headers = {}
+        if user is not None:
+            token = str(RefreshToken.for_user(user).access_token)
+            headers['HTTP_AUTHORIZATION'] = f'Bearer {token}'
+        request = self.factory.get('/test-rbac/', **headers)
+        return view_cls.as_view()(request)
+
+    def test_unauthenticated_requests_return_401(self):
+        for view_cls in (_CustomerTestView, _BusinessOwnerTestView, _AdminTestView):
+            response = self._call_view(view_cls, user=None)
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_customer_only_passes_customer_permission(self):
+        self.assertEqual(self._call_view(_CustomerTestView, self.customer).status_code, status.HTTP_200_OK)
+        self.assertEqual(self._call_view(_BusinessOwnerTestView, self.customer).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._call_view(_AdminTestView, self.customer).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_business_owner_only_passes_owner_permission(self):
+        self.assertEqual(self._call_view(_BusinessOwnerTestView, self.owner).status_code, status.HTTP_200_OK)
+        self.assertEqual(self._call_view(_CustomerTestView, self.owner).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._call_view(_AdminTestView, self.owner).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_only_passes_admin_permission(self):
+        self.assertEqual(self._call_view(_AdminTestView, self.admin).status_code, status.HTTP_200_OK)
+        self.assertEqual(self._call_view(_CustomerTestView, self.admin).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._call_view(_BusinessOwnerTestView, self.admin).status_code, status.HTTP_403_FORBIDDEN)
