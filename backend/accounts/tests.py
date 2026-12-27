@@ -161,3 +161,51 @@ class LoginAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('username', response.data)
         self.assertIn('password', response.data)
+
+
+class MeAPITests(APITestCase):
+    def setUp(self):
+        self.me_url = reverse('auth-me')
+        self.login_url = reverse('auth-login')
+        self.user = User.objects.create_user(
+            username='profileuser',
+            email='profile@example.com',
+            first_name='Maya',
+            last_name='Nair',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+
+    def test_valid_jwt_returns_user_profile(self):
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        access_token = login_res.data['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access_token}')
+        response = self.client.get(self.me_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data,
+            {
+                'id': self.user.id,
+                'username': 'profileuser',
+                'email': 'profile@example.com',
+                'first_name': 'Maya',
+                'last_name': 'Nair',
+                'role': User.Role.CUSTOMER,
+            },
+        )
+        self.assertNotIn('password', response.data)
+
+    def test_missing_token_returns_401(self):
+        response = self.client.get(self.me_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_invalid_token_returns_401(self):
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer invalid.jwt.token')
+        response = self.client.get(self.me_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
