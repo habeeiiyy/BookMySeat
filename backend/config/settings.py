@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'corsheaders',
     # Local apps
     'accounts',
+    'businesses',
 ]
 
 MIDDLEWARE = [
