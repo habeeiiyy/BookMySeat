@@ -118,3 +118,114 @@ class BusinessModelTests(TestCase):
         )
         self.assertIsNone(business.category)
         self.assertIsNone(business.description)
+
+
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
+
+
+class BusinessRegistrationAPITests(APITestCase):
+    def setUp(self):
+        self.register_url = reverse('business-register')
+        self.customer = User.objects.create_user(
+            username='reg_customer',
+            email='reg_customer@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.other_customer = User.objects.create_user(
+            username='other_customer',
+            email='other_customer@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.owner = User.objects.create_user(
+            username='reg_owner',
+            email='reg_owner@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.BUSINESS_OWNER,
+        )
+        self.admin = User.objects.create_user(
+            username='reg_admin',
+            email='reg_admin@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.ADMIN,
+        )
+        self.active_category = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.inactive_category = BusinessCategory.objects.create(name='Archived', is_active=False)
+        self.valid_payload = {
+            'category': self.active_category.id,
+            'name': 'Aura Studio',
+            'description': 'Hair and grooming studio.',
+            'address': '101 MG Road',
+            'city': 'Kochi',
+            'supports_home_service': False,
+            'requires_deposit': True,
+        }
+
+    def _authenticate(self, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def test_successful_business_registration(self):
+        self._authenticate(self.customer)
+        response = self.client.post(self.register_url, self.valid_payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['owner'], self.customer.id)
+        self.assertEqual(response.data['category'], self.active_category.id)
+        self.assertEqual(response.data['name'], 'Aura Studio')
+        self.assertEqual(response.data['status'], Business.Status.DRAFT)
+        self.assertTrue(response.data['is_active'])
+
+        business = Business.objects.get(id=response.data['id'])
+        self.assertEqual(business.owner, self.customer)
+        self.assertEqual(business.status, Business.Status.DRAFT)
+
+    def test_unauthenticated_registration_returns_401(self):
+        response = self.client.post(self.register_url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_business_owner_role_cannot_register_business(self):
+        self._authenticate(self.owner)
+        response = self.client.post(self.register_url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_role_cannot_register_business(self):
+        self._authenticate(self.admin)
+        response = self.client.post(self.register_url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_frontend_cannot_override_owner_or_status(self):
+        self._authenticate(self.customer)
+        payload = {
+            **self.valid_payload,
+            'owner': self.other_customer.id,
+            'owner_id': self.other_customer.id,
+            'status': Business.Status.APPROVED,
+            'is_active': False,
+        }
+        response = self.client.post(self.register_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['owner'], self.customer.id)
+        self.assertEqual(response.data['status'], Business.Status.DRAFT)
+        self.assertTrue(response.data['is_active'])
+
+    def test_inactive_category_is_rejected(self):
+        self._authenticate(self.customer)
+        payload = {**self.valid_payload, 'category': self.inactive_category.id}
+        response = self.client.post(self.register_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('category', response.data)
+
+    def test_invalid_category_is_rejected(self):
+        self._authenticate(self.customer)
+        payload = {**self.valid_payload, 'category': 99999}
+        response = self.client.post(self.register_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('category', response.data)
