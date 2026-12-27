@@ -33,3 +33,10 @@ class BusinessRegistrationSerializer(serializers.ModelSerializer):
             'is_active',
             'created_at',
         )
+
+
+class BusinessCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BusinessCategory
+        fields = ('id', 'name')
+        read_only_fields = ('id', 'name')

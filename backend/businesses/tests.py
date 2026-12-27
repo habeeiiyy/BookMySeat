@@ -229,3 +229,35 @@ class BusinessRegistrationAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('category', response.data)
+
+
+class BusinessCategoryListAPITests(APITestCase):
+    def setUp(self):
+        self.categories_url = reverse('business-category-list')
+
+    def test_no_categories_created_automatically(self):
+        self.assertEqual(BusinessCategory.objects.count(), 0)
+
+    def test_empty_category_list_returns_empty_response(self):
+        response = self.client.get(self.categories_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
+    def test_unauthenticated_access_returns_only_active_categories(self):
+        salon = BusinessCategory.objects.create(name='Salon', is_active=True)
+        barber = BusinessCategory.objects.create(name='Barbershop', is_active=True)
+        BusinessCategory.objects.create(name='Inactive Category', is_active=False)
+
+        response = self.client.get(self.categories_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data,
+            [
+                {'id': barber.id, 'name': 'Barbershop'},
+                {'id': salon.id, 'name': 'Salon'},
+            ],
+        )
+        for item in response.data:
+            self.assertEqual(set(item.keys()), {'id', 'name'})
