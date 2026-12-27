@@ -3,10 +3,20 @@ import Navbar from './components/Navbar';
 import HeroSearch from './components/HeroSearch';
 import CategorySection from './components/CategorySection';
 import BusinessGrid from './components/BusinessGrid';
+import LoginPage from './components/LoginPage';
+import RegisterPage from './components/RegisterPage';
 import Footer from './components/Footer';
 import { fetchPublicBusinesses } from './api/businesses';
+import { fetchCurrentUser } from './api/auth';
+
+const ACCESS_TOKEN_KEY = 'bms_access_token';
+const REFRESH_TOKEN_KEY = 'bms_refresh_token';
 
 export default function App() {
+  const [view, setView] = useState('home');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loginSuccessMessage, setLoginSuccessMessage] = useState('');
+
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [city, setCity] = useState('');
@@ -22,6 +32,28 @@ export default function App() {
       if (noticeTimerRef.current) {
         clearTimeout(noticeTimerRef.current);
       }
+    };
+  }, []);
+
+  // Restore authenticated user session if an access token is already stored
+  useEffect(() => {
+    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (!token) return;
+
+    let active = true;
+    fetchCurrentUser(token)
+      .then((user) => {
+        if (active) setCurrentUser(user);
+      })
+      .catch(() => {
+        if (!active) return;
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        setCurrentUser(null);
+      });
+
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -58,7 +90,26 @@ export default function App() {
 
   const hasActiveFilters = query.trim() !== '' || category !== 'all' || city.trim() !== '';
 
+  const showNotice = (message) => {
+    setNotice(message);
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = setTimeout(() => {
+      setNotice('');
+    }, 3200);
+  };
+
   const handleNavigate = (sectionId) => {
+    if (view !== 'home') {
+      setView('home');
+      setTimeout(() => {
+        const el = document.getElementById(sectionId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 0);
+      return;
+    }
+
     const el = document.getElementById(sectionId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -76,61 +127,110 @@ export default function App() {
     setRetryCount((count) => count + 1);
   };
 
-  const showNotice = (message) => {
-    setNotice(message);
-    if (noticeTimerRef.current) {
-      clearTimeout(noticeTimerRef.current);
+  const handleLoginSuccess = async ({ access, refresh, user }) => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, access);
+    localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+
+    try {
+      const profile = await fetchCurrentUser(access);
+      setCurrentUser(profile);
+    } catch {
+      setCurrentUser(user || null);
     }
-    noticeTimerRef.current = setTimeout(() => {
-      setNotice('');
-    }, 3200);
+
+    setLoginSuccessMessage('');
+    setView('home');
+    showNotice('Signed in successfully.');
+  };
+
+  const handleRegisterSuccess = () => {
+    setLoginSuccessMessage('Account created successfully. Please sign in.');
+    setView('login');
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    setCurrentUser(null);
+    setView('home');
+    showNotice('You have been logged out.');
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F9FC] text-[#202033]">
       <Navbar
+        currentUser={currentUser}
         onNavigate={handleNavigate}
+        onLoginClick={() => {
+          setLoginSuccessMessage('');
+          setView('login');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onLogoutClick={handleLogout}
         onActionNotice={(label) =>
-          showNotice(`${label} will be connected in the upcoming authentication milestone.`)
+          showNotice(`${label} will be connected in an upcoming milestone.`)
         }
       />
 
       <main className="flex-1">
-        <HeroSearch
-          query={query}
-          onQueryChange={setQuery}
-          category={category}
-          onCategoryChange={setCategory}
-          city={city}
-          onCityChange={setCity}
-          onSearchSubmit={() => handleNavigate('explore')}
-        />
+        {view === 'login' ? (
+          <LoginPage
+            successMessage={loginSuccessMessage}
+            onSuccess={handleLoginSuccess}
+            onSwitchToRegister={() => {
+              setLoginSuccessMessage('');
+              setView('register');
+            }}
+          />
+        ) : view === 'register' ? (
+          <RegisterPage
+            onSuccess={handleRegisterSuccess}
+            onSwitchToLogin={() => setView('login')}
+          />
+        ) : (
+          <>
+            <HeroSearch
+              query={query}
+              onQueryChange={setQuery}
+              category={category}
+              onCategoryChange={setCategory}
+              city={city}
+              onCityChange={setCity}
+              onSearchSubmit={() => handleNavigate('explore')}
+            />
 
-        <CategorySection
-          activeCategory={category}
-          onSelectCategory={(selected) => {
-            setCategory(selected);
-            if (selected !== 'all') {
-              handleNavigate('explore');
-            }
-          }}
-        />
+            <CategorySection
+              activeCategory={category}
+              onSelectCategory={(selected) => {
+                setCategory(selected);
+                if (selected !== 'all') {
+                  handleNavigate('explore');
+                }
+              }}
+            />
 
-        <BusinessGrid
-          businesses={businesses}
-          isLoading={isLoading}
-          apiError={apiError}
-          hasActiveFilters={hasActiveFilters}
-          onClearFilters={handleClearFilters}
-          onRetry={handleRetry}
-          onViewDetails={(biz) =>
-            showNotice(`Viewing details for "${biz.name}" will open the business detail page.`)
-          }
-        />
+            <BusinessGrid
+              businesses={businesses}
+              isLoading={isLoading}
+              apiError={apiError}
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
+              onRetry={handleRetry}
+              onViewDetails={(biz) =>
+                showNotice(`Viewing details for "${biz.name}" will open the business detail page.`)
+              }
+            />
+          </>
+        )}
       </main>
 
       <Footer
         onNavigate={handleNavigate}
+        onLoginClick={() => {
+          setLoginSuccessMessage('');
+          setView('login');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onActionNotice={(label) =>
           showNotice(`${label} page will be added in an upcoming release.`)
         }

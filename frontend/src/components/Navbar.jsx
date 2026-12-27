@@ -1,13 +1,24 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { LogOut, Menu, User, X } from 'lucide-react';
 
-export default function Navbar({ onNavigate, onActionNotice }) {
+export default function Navbar({
+  currentUser,
+  onNavigate,
+  onLoginClick,
+  onLogoutClick,
+  onActionNotice,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLinkClick = (sectionId) => {
     setMobileOpen(false);
     onNavigate(sectionId);
   };
+
+  const displayName = currentUser
+    ? [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ') ||
+      currentUser.username
+    : '';
 
   return (
     <header className="sticky top-0 z-40 h-[66px] bg-[#FFFFFF] border-b border-[#E6E8F0] shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
@@ -69,22 +80,43 @@ export default function Navbar({ onNavigate, onActionNotice }) {
           </a>
         </nav>
 
-        {/* Right: Auth / Business CTA */}
+        {/* Right: Auth / User Actions */}
         <div className="hidden md:flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onActionNotice('Login')}
-            className="rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#655CD0] hover:text-[#655CD0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            onClick={() => onActionNotice('Create Your Business')}
-            className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-          >
-            Create Your Business
-          </button>
+          {currentUser ? (
+            <>
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#E6E8F0] bg-[#F8F9FC] px-3 py-1.5 text-[13px] font-semibold text-[#202033]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EFEDFE] text-[#655CD0]">
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span>{displayName}</span>
+              </span>
+              <button
+                type="button"
+                onClick={onLogoutClick}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3.5 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#B94646] hover:bg-[#FCECEC] hover:text-[#B94646] cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>Logout</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onLoginClick}
+                className="rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#655CD0] hover:text-[#655CD0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={() => onActionNotice('Create Your Business')}
+                className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
+              >
+                Create Your Business
+              </button>
+            </>
+          )}
         </div>
 
         {/* Mobile Hamburger */}
@@ -125,26 +157,47 @@ export default function Navbar({ onNavigate, onActionNotice }) {
             </a>
           </nav>
           <div className="mt-4 flex flex-col gap-2.5 border-t border-[#E6E8F0] pt-4">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onActionNotice('Login');
-              }}
-              className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#202033] hover:border-[#655CD0] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onActionNotice('Create Your Business');
-              }}
-              className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
-            >
-              Create Your Business
-            </button>
+            {currentUser ? (
+              <>
+                <div className="flex items-center gap-2 rounded-[8px] bg-[#F8F9FC] px-3 py-2 text-[14px] font-semibold text-[#202033]">
+                  <User className="h-4 w-4 text-[#655CD0]" aria-hidden="true" />
+                  <span>{displayName}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onLogoutClick();
+                  }}
+                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#B94646] hover:bg-[#FCECEC] transition-colors duration-120 cursor-pointer"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onLoginClick();
+                  }}
+                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#202033] hover:border-[#655CD0] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
+                >
+                  Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onActionNotice('Create Your Business');
+                  }}
+                  className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
+                >
+                  Create Your Business
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

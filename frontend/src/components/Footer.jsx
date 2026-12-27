@@ -1,4 +1,4 @@
-export default function Footer({ onNavigate, onActionNotice }) {
+export default function Footer({ onNavigate, onLoginClick, onActionNotice }) {
   return (
     <footer className="border-t border-[#E6E8F0] bg-[#25254B] text-[#FFFFFF]">
       <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
@@ -75,7 +75,7 @@ export default function Footer({ onNavigate, onActionNotice }) {
               <li>
                 <button
                   type="button"
-                  onClick={() => onActionNotice('Login')}
+                  onClick={onLoginClick}
                   className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120 cursor-pointer"
                 >
                   Login
