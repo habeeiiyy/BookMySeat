@@ -12,19 +12,20 @@ import ProtectedRoute from './components/ProtectedRoute';
 import RoleGuard from './components/RoleGuard';
 import Footer from './components/Footer';
 import { fetchPublicBusinesses } from './api/businesses';
-import { fetchCurrentUser } from './api/auth';
-
-const ACCESS_TOKEN_KEY = 'bms_access_token';
-const REFRESH_TOKEN_KEY = 'bms_refresh_token';
+import {
+  clearTokens,
+  fetchCurrentUser,
+  getAccessToken,
+  logoutUser,
+  setTokens,
+} from './api/auth';
 
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const [currentUser, setCurrentUser] = useState(null);
-  const [isAuthChecking, setIsAuthChecking] = useState(() =>
-    Boolean(localStorage.getItem(ACCESS_TOKEN_KEY))
-  );
+  const [isAuthChecking, setIsAuthChecking] = useState(() => Boolean(getAccessToken()));
   const [loginSuccessMessage, setLoginSuccessMessage] = useState('');
 
   const [query, setQuery] = useState('');
@@ -47,7 +48,7 @@ export default function App() {
 
   // Restore authenticated user session if an access token is already stored
   useEffect(() => {
-    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+    const token = getAccessToken();
     if (!token) {
       setIsAuthChecking(false);
       return;
@@ -62,8 +63,7 @@ export default function App() {
       })
       .catch(() => {
         if (!active) return;
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        clearTokens();
         setCurrentUser(null);
         setIsAuthChecking(false);
       });
@@ -148,8 +148,7 @@ export default function App() {
     : '/';
 
   const handleLoginSuccess = async ({ access, refresh, user }) => {
-    localStorage.setItem(ACCESS_TOKEN_KEY, access);
-    localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+    setTokens(access, refresh);
 
     try {
       const profile = await fetchCurrentUser(access);
@@ -169,8 +168,7 @@ export default function App() {
   };
 
   const handleAuthExpired = () => {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    clearTokens();
     setCurrentUser(null);
     navigate('/login', {
       state: {
@@ -181,9 +179,8 @@ export default function App() {
     });
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
+  const handleLogout = async () => {
+    await logoutUser();
     setCurrentUser(null);
     navigate('/');
     showNotice('You have been logged out.');
@@ -263,7 +260,7 @@ export default function App() {
               <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
                 <ProfilePage
                   user={currentUser}
-                  accessToken={localStorage.getItem(ACCESS_TOKEN_KEY)}
+                  accessToken={getAccessToken()}
                   onProfileUpdated={(updatedUser) => setCurrentUser(updatedUser)}
                   onAuthExpired={handleAuthExpired}
                   onLogout={handleLogout}
@@ -286,7 +283,7 @@ export default function App() {
                   onBackHome={() => navigate('/')}
                 >
                   <BusinessRegisterPage
-                    accessToken={localStorage.getItem(ACCESS_TOKEN_KEY)}
+                    accessToken={getAccessToken()}
                     onAuthExpired={handleAuthExpired}
                     onBackHome={() => navigate('/')}
                   />

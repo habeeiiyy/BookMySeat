@@ -366,3 +366,76 @@ class RolePermissionTests(APITestCase):
         self.assertEqual(self._call_view(_AdminTestView, self.admin).status_code, status.HTTP_200_OK)
         self.assertEqual(self._call_view(_CustomerTestView, self.admin).status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self._call_view(_BusinessOwnerTestView, self.admin).status_code, status.HTTP_403_FORBIDDEN)
+
+
+class TokenRefreshAndLogoutAPITests(APITestCase):
+    def setUp(self):
+        self.login_url = reverse('auth-login')
+        self.refresh_url = reverse('auth-token-refresh')
+        self.logout_url = reverse('auth-logout')
+        self.user = User.objects.create_user(
+            username='tokenuser',
+            email='tokenuser@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+
+    def _login(self):
+        res = self.client.post(
+            self.login_url,
+            {'username': 'tokenuser', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        return res.data['access'], res.data['refresh']
+
+    def test_valid_refresh_token_returns_new_access_token(self):
+        _, refresh = self._login()
+        response = self.client.post(self.refresh_url, {'refresh': refresh}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', response.data)
+        self.assertTrue(response.data['access'])
+
+    def test_invalid_refresh_token_returns_401(self):
+        response = self.client.post(
+            self.refresh_url,
+            {'refresh': 'invalid.refresh.token'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_blacklists_refresh_token_so_it_cannot_be_reused(self):
+        access, refresh = self._login()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+
+        logout_res = self.client.post(self.logout_url, {'refresh': refresh}, format='json')
+        self.assertEqual(logout_res.status_code, status.HTTP_200_OK)
+
+        # Blacklisted refresh token must be rejected
+        self.client.credentials()
+        refresh_res = self.client.post(self.refresh_url, {'refresh': refresh}, format='json')
+        self.assertEqual(refresh_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_unauthenticated_logout_returns_401(self):
+        _, refresh = self._login()
+        response = self.client.post(self.logout_url, {'refresh': refresh}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_with_invalid_or_already_blacklisted_token_returns_400(self):
+        access, refresh = self._login()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+
+        invalid_res = self.client.post(
+            self.logout_url,
+            {'refresh': 'not.a.valid.token'},
+            format='json',
+        )
+        self.assertEqual(invalid_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # First logout succeeds, second logout with same token returns 400
+        self.assertEqual(
+            self.client.post(self.logout_url, {'refresh': refresh}, format='json').status_code,
+            status.HTTP_200_OK,
+        )
+        second_res = self.client.post(self.logout_url, {'refresh': refresh}, format='json')
+        self.assertEqual(second_res.status_code, status.HTTP_400_BAD_REQUEST)

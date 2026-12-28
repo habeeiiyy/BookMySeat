@@ -1,3 +1,5 @@
+import { authFetch } from './auth';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 /**
@@ -61,19 +63,17 @@ export async function fetchPublicBusinesses({ query = '', category = 'all', city
 export async function registerBusiness(payload, accessToken) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/businesses/register/`, {
+    response = await authFetch(`${API_BASE_URL}/api/businesses/register/`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      tokenOverride: accessToken,
     });
-  } catch {
-    const err = new Error('Network error: Unable to reach the server.');
-    err.status = 0;
-    throw err;
+  } catch (err) {
+    if (err.status === 401) throw err;
+    const netErr = new Error('Network error: Unable to reach the server.');
+    netErr.status = 0;
+    throw netErr;
   }
 
   let data = null;
@@ -153,19 +153,17 @@ export async function fetchBusinessCategories({ signal } = {}) {
 export async function submitBusinessForReview(businessId, accessToken) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/businesses/${businessId}/submit/`, {
+    response = await authFetch(`${API_BASE_URL}/api/businesses/${businessId}/submit/`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
+      tokenOverride: accessToken,
     });
-  } catch {
-    const err = new Error('Network error: Unable to reach the server.');
-    err.status = 0;
-    throw err;
+  } catch (err) {
+    if (err.status === 401) throw err;
+    const netErr = new Error('Network error: Unable to reach the server.');
+    netErr.status = 0;
+    throw netErr;
   }
 
   let data = null;
