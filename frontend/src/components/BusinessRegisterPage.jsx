@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Building2, CheckCircle2, MapPin } from 'lucide-react';
-import { registerBusiness } from '../api/businesses';
+import { fetchBusinessCategories, registerBusiness } from '../api/businesses';
 
 export default function BusinessRegisterPage({
   accessToken,
@@ -21,6 +21,37 @@ export default function BusinessRegisterPage({
   const [fieldErrors, setFieldErrors] = useState({});
   const [createdBusiness, setCreatedBusiness] = useState(null);
 
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
+  const [categoryRetryCount, setCategoryRetryCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    setCategoriesLoading(true);
+    setCategoriesError('');
+
+    fetchBusinessCategories({ signal: controller.signal })
+      .then((list) => {
+        if (!active) return;
+        setCategories(list);
+        setCategoriesLoading(false);
+      })
+      .catch((err) => {
+        if (!active || err.name === 'AbortError') return;
+        setCategories([]);
+        setCategoriesError(err.message || 'Unable to load categories.');
+        setCategoriesLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [categoryRetryCount]);
+
   const handleChange = (e) => {
     const { name, type, value, checked } = e.target;
     setForm((prev) => ({
@@ -34,8 +65,8 @@ export default function BusinessRegisterPage({
   const validateRequired = () => {
     const errors = {};
     const categoryId = Number(form.category);
-    if (!form.category.trim() || !Number.isInteger(categoryId) || categoryId <= 0) {
-      errors.category = ['Please enter a valid active category ID.'];
+    if (!form.category || !Number.isInteger(categoryId) || categoryId <= 0) {
+      errors.category = ['Please select a business category.'];
     }
     if (!form.name.trim()) {
       errors.name = ['Business name is required.'];
@@ -84,7 +115,13 @@ export default function BusinessRegisterPage({
       }
       const errors = err.fieldErrors || {};
       setFieldErrors(errors);
-      if (err.status === 403 || err.status === 0 || err.status >= 500 || !errors || Object.keys(errors).length === 0) {
+      if (
+        err.status === 403 ||
+        err.status === 0 ||
+        err.status >= 500 ||
+        !errors ||
+        Object.keys(errors).length === 0
+      ) {
         setGeneralError(err.message || 'Unable to register business.');
       } else if (errors.non_field_errors) {
         setGeneralError(
@@ -103,9 +140,9 @@ export default function BusinessRegisterPage({
     if (!messages) return null;
     const list = Array.isArray(messages) ? messages : [messages];
     return (
-      <div className="mt-1 space-y-0.5">
+      <div>
         {list.map((msg, idx) => (
-          <p key={idx} className="text-[12px] font-medium text-[#B94646]">
+          <p key={idx} className="bms-field-error">
             {msg}
           </p>
         ))}
@@ -115,32 +152,27 @@ export default function BusinessRegisterPage({
 
   if (createdBusiness) {
     return (
-      <section className="py-12 sm:py-16">
+      <section className="py-11 sm:py-14">
         <div className="mx-auto max-w-[560px] px-4 sm:px-6">
-          <div className="rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] p-6 sm:p-8">
+          <div className="bms-card">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#E8F8F0] text-[#117F53]">
-                <CheckCircle2 className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+              <span className="bms-status-icon bms-status-icon--success">
+                <CheckCircle2 size={22} strokeWidth={2} aria-hidden="true" />
               </span>
               <div>
-                <h1 className="text-[20px] leading-[28px] font-bold text-[#202033]">
-                  Business Saved as Draft
-                </h1>
-                <p className="text-[13px] text-[#6E6E82]">
+                <h1 className="bms-page-title">Business Saved as Draft</h1>
+                <p className="bms-page-subtitle">
                   {createdBusiness.name} ({createdBusiness.city})
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 rounded-[8px] border border-[#E6E8F0] bg-[#F8F9FC] p-4 text-[14px] leading-[20px] text-[#202033]">
-              <p>
+            <div className="mt-5 space-y-2 rounded-[8px] border border-surface-border bg-app-bg p-4">
+              <p className="text-[14px] text-text-main">
                 Your business has been registered with status{' '}
-                <span className="inline-flex items-center rounded-full bg-[#FDF5E7] px-2.5 py-0.5 text-[12px] font-semibold text-[#956726]">
-                  {createdBusiness.status}
-                </span>
-                .
+                <span className="bms-badge bms-badge--warning">{createdBusiness.status}</span>.
               </p>
-              <p className="mt-2 text-[13px] text-[#6E6E82]">
+              <p className="text-[13px] text-text-secondary">
                 Draft businesses are not publicly visible on the homepage until they are submitted
                 and approved by an administrator.
               </p>
@@ -149,9 +181,9 @@ export default function BusinessRegisterPage({
             <button
               type="button"
               onClick={onBackHome}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] cursor-pointer"
+              className="bms-btn bms-btn--primary mt-6 w-full"
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <ArrowLeft size={16} aria-hidden="true" />
               <span>Return to Home</span>
             </button>
           </div>
@@ -166,133 +198,145 @@ export default function BusinessRegisterPage({
         <button
           type="button"
           onClick={onBackHome}
-          className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#6E6E82] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
+          className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120 cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft size={16} aria-hidden="true" />
           <span>Back to Home</span>
         </button>
 
-        <div className="rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] p-6 sm:p-8">
+        <div className="bms-card">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#EFEDFE] text-[#655CD0]">
-              <Building2 className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-soft-purple text-brand-purple">
+              <Building2 size={20} strokeWidth={2} aria-hidden="true" />
             </span>
             <div>
-              <h1 className="text-[22px] leading-[28px] sm:text-[24px] sm:leading-[32px] font-bold tracking-[-0.4px] text-[#202033]">
-                Register Your Business
-              </h1>
-              <p className="text-[14px] leading-[20px] text-[#6E6E82]">
+              <h1 className="bms-page-title">Register Your Business</h1>
+              <p className="bms-page-subtitle">
                 Create a draft business profile using your customer account.
               </p>
             </div>
           </div>
 
           {generalError && (
-            <div
-              role="alert"
-              className="mt-5 flex items-start gap-2.5 rounded-[8px] bg-[#FCECEC] px-3.5 py-2.5 text-[13px] font-medium text-[#B94646]"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div role="alert" className="bms-alert bms-alert--error">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{generalError}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             <div>
-              <label
-                htmlFor="biz-category"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
-                Business Category ID *
+              <label htmlFor="biz-category" className="bms-label">
+                Business Category *
               </label>
-              <input
-                id="biz-category"
-                name="category"
-                type="number"
-                min="1"
-                step="1"
-                value={form.category}
-                onChange={handleChange}
-                placeholder="Enter an active category ID (e.g. 1)"
-                className="mt-1.5 w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3 py-2 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
-              />
-              <p className="mt-1 text-[12px] text-[#6E6E82]">
-                A public category-list API is not available yet; enter an active category ID from
-                the backend.
-              </p>
+              <div className="bms-input-wrap">
+                <select
+                  id="biz-category"
+                  name="category"
+                  value={form.category}
+                  onChange={handleChange}
+                  disabled={categoriesLoading || Boolean(categoriesError) || categories.length === 0}
+                  className="bms-input"
+                >
+                  {categoriesLoading ? (
+                    <option value="">Loading categories...</option>
+                  ) : categoriesError ? (
+                    <option value="">Unable to load categories</option>
+                  ) : categories.length === 0 ? (
+                    <option value="">No active categories available</option>
+                  ) : (
+                    <>
+                      <option value="">Select a category</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={String(cat.id)}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              </div>
+              {categoriesError && (
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <p className="bms-field-error mt-0">{categoriesError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryRetryCount((c) => c + 1)}
+                    className="bms-link-btn text-[12px]"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {!categoriesLoading && !categoriesError && categories.length === 0 && (
+                <p className="mt-1 text-[12px] text-text-secondary">
+                  No active business categories are available right now.
+                </p>
+              )}
               {renderFieldError('category')}
             </div>
 
             <div>
-              <label
-                htmlFor="biz-name"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="biz-name" className="bms-label">
                 Business Name *
               </label>
-              <input
-                id="biz-name"
-                name="name"
-                type="text"
-                maxLength={200}
-                value={form.name}
-                onChange={handleChange}
-                placeholder="Enter your business name"
-                className="mt-1.5 w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3 py-2 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
-              />
+              <div className="bms-input-wrap">
+                <input
+                  id="biz-name"
+                  name="name"
+                  type="text"
+                  maxLength={200}
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Enter your business name"
+                  className="bms-input"
+                />
+              </div>
               {renderFieldError('name')}
             </div>
 
             <div>
-              <label
-                htmlFor="biz-description"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="biz-description" className="bms-label">
                 Description
               </label>
-              <textarea
-                id="biz-description"
-                name="description"
-                rows={3}
-                value={form.description}
-                onChange={handleChange}
-                placeholder="Describe your business and services"
-                className="mt-1.5 w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3 py-2 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
-              />
+              <div className="bms-input-wrap">
+                <textarea
+                  id="biz-description"
+                  name="description"
+                  rows={3}
+                  value={form.description}
+                  onChange={handleChange}
+                  placeholder="Describe your business and services"
+                  className="bms-input"
+                />
+              </div>
               {renderFieldError('description')}
             </div>
 
             <div>
-              <label
-                htmlFor="biz-address"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="biz-address" className="bms-label">
                 Address *
               </label>
-              <textarea
-                id="biz-address"
-                name="address"
-                rows={2}
-                value={form.address}
-                onChange={handleChange}
-                placeholder="Street address, building, or landmark"
-                className="mt-1.5 w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3 py-2 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
-              />
+              <div className="bms-input-wrap">
+                <textarea
+                  id="biz-address"
+                  name="address"
+                  rows={2}
+                  value={form.address}
+                  onChange={handleChange}
+                  placeholder="Street address, building, or landmark"
+                  className="bms-input"
+                />
+              </div>
               {renderFieldError('address')}
             </div>
 
             <div>
-              <label
-                htmlFor="biz-city"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="biz-city" className="bms-label">
                 City *
               </label>
-              <div className="relative mt-1.5 flex items-center">
-                <MapPin
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#6E6E82]"
-                  aria-hidden="true"
-                />
+              <div className="bms-input-wrap">
+                <MapPin className="bms-input-icon" aria-hidden="true" />
                 <input
                   id="biz-city"
                   name="city"
@@ -301,31 +345,31 @@ export default function BusinessRegisterPage({
                   value={form.city}
                   onChange={handleChange}
                   placeholder="Enter city"
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] py-2 pl-9 pr-3 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
+                  className="bms-input bms-input--with-icon"
                 />
               </div>
               {renderFieldError('city')}
             </div>
 
-            <div className="space-y-2.5 rounded-[8px] border border-[#E6E8F0] bg-[#F8F9FC] p-3.5">
-              <label className="flex items-center gap-2.5 text-[14px] text-[#202033] cursor-pointer">
+            <div className="space-y-2.5 rounded-[8px] border border-surface-border bg-app-bg p-3.5">
+              <label className="flex items-center gap-2.5 text-[14px] text-text-main cursor-pointer">
                 <input
                   type="checkbox"
                   name="supports_home_service"
                   checked={form.supports_home_service}
                   onChange={handleChange}
-                  className="h-4 w-4 rounded border-[#E6E8F0] text-[#655CD0] focus:ring-[#655CD0]"
+                  className="h-4 w-4 rounded border-surface-border accent-brand-purple"
                 />
                 <span>Supports home service</span>
               </label>
 
-              <label className="flex items-center gap-2.5 text-[14px] text-[#202033] cursor-pointer">
+              <label className="flex items-center gap-2.5 text-[14px] text-text-main cursor-pointer">
                 <input
                   type="checkbox"
                   name="requires_deposit"
                   checked={form.requires_deposit}
                   onChange={handleChange}
-                  className="h-4 w-4 rounded border-[#E6E8F0] text-[#655CD0] focus:ring-[#655CD0]"
+                  className="h-4 w-4 rounded border-surface-border accent-brand-purple"
                 />
                 <span>Requires deposit</span>
               </label>
@@ -333,8 +377,8 @@ export default function BusinessRegisterPage({
 
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="mt-2 w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] disabled:opacity-60 cursor-pointer"
+              disabled={isSubmitting || categoriesLoading || !form.category || categories.length === 0}
+              className="bms-btn bms-btn--primary w-full"
             >
               {isSubmitting ? 'Submitting...' : 'Save Business Draft'}
             </button>

@@ -24,11 +24,11 @@ export default function CategoryCoverFallback({ category }) {
 
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-center bg-[#25254B] text-[#FFFFFF]"
+      className="flex h-full w-full items-center justify-center bg-primary-dark text-white"
       aria-label={`${config.label} category illustration`}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#1E1E38] border border-[#343462]">
-        <Icon className="h-6 w-6 text-[#A99CF5]" strokeWidth={1.75} aria-hidden="true" />
+      <div className="flex h-12 w-12 items-center justify-center rounded-[12px] border border-[#343462] bg-phone-bezel text-accent-lavender">
+        <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
       </div>
     </div>
   );

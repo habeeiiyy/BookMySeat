@@ -19,35 +19,22 @@ export default function RoleGuard({
     return (
       <section className="py-12 sm:py-16">
         <div className="mx-auto max-w-[440px] px-4 sm:px-6">
-          <div
-            role="alert"
-            className="flex flex-col items-center rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] p-6 text-center sm:p-8"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EFEDFE] text-[#655CD0]">
-              <Lock className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+          <div role="alert" className="bms-status-card">
+            <span className="bms-status-icon bms-status-icon--purple">
+              <Lock size={22} strokeWidth={2} aria-hidden="true" />
             </span>
-            <h1 className="mt-4 text-[18px] leading-[24px] font-bold text-[#202033]">
+            <h1 className="mt-4 text-[18px] leading-[24px] font-bold text-text-main">
               Sign in required
             </h1>
-            <p className="mt-1.5 text-[14px] leading-[20px] text-[#6E6E82]">
-              Please sign in to access this page.
-            </p>
+            <p className="bms-page-subtitle">Please sign in to access this page.</p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               {onLoginClick && (
-                <button
-                  type="button"
-                  onClick={onLoginClick}
-                  className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] cursor-pointer"
-                >
+                <button type="button" onClick={onLoginClick} className="bms-btn bms-btn--primary">
                   Sign In
                 </button>
               )}
               {onBackHome && (
-                <button
-                  type="button"
-                  onClick={onBackHome}
-                  className="rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#655CD0] hover:text-[#655CD0] cursor-pointer"
-                >
+                <button type="button" onClick={onBackHome} className="bms-btn bms-btn--secondary">
                   Back to Home
                 </button>
               )}
@@ -62,24 +49,21 @@ export default function RoleGuard({
     return (
       <section className="py-12 sm:py-16">
         <div className="mx-auto max-w-[440px] px-4 sm:px-6">
-          <div
-            role="alert"
-            className="flex flex-col items-center rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] p-6 text-center sm:p-8"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FCECEC] text-[#B94646]">
-              <ShieldAlert className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+          <div role="alert" className="bms-status-card">
+            <span className="bms-status-icon bms-status-icon--error">
+              <ShieldAlert size={22} strokeWidth={2} aria-hidden="true" />
             </span>
-            <h1 className="mt-4 text-[18px] leading-[24px] font-bold text-[#202033]">
+            <h1 className="mt-4 text-[18px] leading-[24px] font-bold text-text-main">
               Access denied
             </h1>
-            <p className="mt-1.5 text-[14px] leading-[20px] text-[#6E6E82]">
+            <p className="bms-page-subtitle">
               You do not have permission to view this page.
             </p>
             {onBackHome && (
               <button
                 type="button"
                 onClick={onBackHome}
-                className="mt-5 rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#655CD0] hover:text-[#655CD0] cursor-pointer"
+                className="bms-btn bms-btn--secondary mt-5"
               >
                 Back to Home
               </button>

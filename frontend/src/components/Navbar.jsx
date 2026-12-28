@@ -21,18 +21,17 @@ export default function Navbar({
     : '';
 
   return (
-    <header className="sticky top-0 z-40 h-[66px] bg-[#FFFFFF] border-b border-[#E6E8F0] shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
-      <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-4 sm:px-6">
-        {/* Left: Logo & Brand */}
+    <header className="sticky top-0 z-40 h-[66px] border-b border-surface-border bg-surface shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
+      <div className="bms-container flex h-full items-center justify-between">
         <a
           href="#home"
           onClick={(e) => {
             e.preventDefault();
             handleLinkClick('home');
           }}
-          className="flex items-center gap-2.5 group focus:outline-none"
+          className="group inline-flex items-center gap-2.5 no-underline"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#25254B] text-white transition-colors duration-120 group-hover:bg-[#655CD0]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-primary-dark text-white transition-colors duration-120 group-hover:bg-brand-purple">
             <svg
               width="20"
               height="20"
@@ -51,12 +50,11 @@ export default function Navbar({
               <path d="m9.5 15.5 2 2 3.5-4" />
             </svg>
           </span>
-          <span className="text-[18px] font-bold tracking-[-0.3px] text-[#202033]">
-            BookMy<span className="text-[#655CD0]">Seat</span>
+          <span className="text-[18px] font-bold tracking-[-0.3px] text-text-main">
+            BookMy<span className="text-brand-purple">Seat</span>
           </span>
         </a>
 
-        {/* Center: Primary Navigation */}
         <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
           <a
             href="#home"
@@ -64,7 +62,7 @@ export default function Navbar({
               e.preventDefault();
               handleLinkClick('home');
             }}
-            className="text-[14px] font-semibold text-[#202033] hover:text-[#655CD0] transition-colors duration-120"
+            className="text-[14px] font-semibold text-text-main hover:text-brand-purple transition-colors duration-120"
           >
             Home
           </a>
@@ -74,73 +72,54 @@ export default function Navbar({
               e.preventDefault();
               handleLinkClick('explore');
             }}
-            className="text-[14px] font-semibold text-[#6E6E82] hover:text-[#655CD0] transition-colors duration-120"
+            className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
           >
             Explore
           </a>
         </nav>
 
-        {/* Right: Auth / User Actions */}
         <div className="hidden md:flex items-center gap-3">
           {currentUser ? (
             <>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#E6E8F0] bg-[#F8F9FC] px-3 py-1.5 text-[13px] font-semibold text-[#202033]">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EFEDFE] text-[#655CD0]">
-                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+                  <User size={14} aria-hidden="true" />
                 </span>
                 <span>{displayName}</span>
               </span>
-              <button
-                type="button"
-                onClick={onCreateBusinessClick}
-                className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-              >
+              <button type="button" onClick={onCreateBusinessClick} className="bms-btn bms-btn--primary">
                 Create Your Business
               </button>
-              <button
-                type="button"
-                onClick={onLogoutClick}
-                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3.5 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#B94646] hover:bg-[#FCECEC] hover:text-[#B94646] cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
+              <button type="button" onClick={onLogoutClick} className="bms-btn bms-btn--danger-outline">
+                <LogOut size={16} aria-hidden="true" />
                 <span>Logout</span>
               </button>
             </>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={onLoginClick}
-                className="rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#655CD0] hover:text-[#655CD0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-              >
+              <button type="button" onClick={onLoginClick} className="bms-btn bms-btn--secondary">
                 Login
               </button>
-              <button
-                type="button"
-                onClick={onCreateBusinessClick}
-                className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-              >
+              <button type="button" onClick={onCreateBusinessClick} className="bms-btn bms-btn--primary">
                 Create Your Business
               </button>
             </>
           )}
         </div>
 
-        {/* Mobile Hamburger */}
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] text-[#202033] hover:border-[#655CD0] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
+          className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-[8px] border border-surface-border bg-surface text-text-main hover:border-brand-purple hover:text-brand-purple transition-colors duration-120 cursor-pointer"
         >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {mobileOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
 
-      {/* Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-b border-[#E6E8F0] bg-[#FFFFFF] px-4 py-4 shadow-[0_4px_12px_rgba(32,32,51,0.06)]">
+        <div className="md:hidden border-b border-surface-border bg-surface p-4 shadow-[0_4px_12px_rgba(32,32,51,0.06)]">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             <a
               href="#home"
@@ -148,7 +127,7 @@ export default function Navbar({
                 e.preventDefault();
                 handleLinkClick('home');
               }}
-              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-[#202033] hover:bg-[#EFEDFE] hover:text-[#655CD0] transition-colors duration-120"
+              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-text-main hover:bg-soft-purple hover:text-brand-purple transition-colors duration-120"
             >
               Home
             </a>
@@ -158,16 +137,16 @@ export default function Navbar({
                 e.preventDefault();
                 handleLinkClick('explore');
               }}
-              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-[#6E6E82] hover:bg-[#EFEDFE] hover:text-[#655CD0] transition-colors duration-120"
+              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-text-secondary hover:bg-soft-purple hover:text-brand-purple transition-colors duration-120"
             >
               Explore
             </a>
           </nav>
-          <div className="mt-4 flex flex-col gap-2.5 border-t border-[#E6E8F0] pt-4">
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-surface-border pt-4">
             {currentUser ? (
               <>
-                <div className="flex items-center gap-2 rounded-[8px] bg-[#F8F9FC] px-3 py-2 text-[14px] font-semibold text-[#202033]">
-                  <User className="h-4 w-4 text-[#655CD0]" aria-hidden="true" />
+                <div className="flex items-center gap-2 rounded-[8px] bg-app-bg px-3 py-2 text-[14px] font-semibold text-text-main">
+                  <User size={16} className="text-brand-purple" aria-hidden="true" />
                   <span>{displayName}</span>
                 </div>
                 <button
@@ -176,7 +155,7 @@ export default function Navbar({
                     setMobileOpen(false);
                     onCreateBusinessClick();
                   }}
-                  className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
+                  className="bms-btn bms-btn--primary w-full"
                 >
                   Create Your Business
                 </button>
@@ -186,7 +165,7 @@ export default function Navbar({
                     setMobileOpen(false);
                     onLogoutClick();
                   }}
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#B94646] hover:bg-[#FCECEC] transition-colors duration-120 cursor-pointer"
+                  className="bms-btn bms-btn--danger-outline w-full"
                 >
                   Logout
                 </button>
@@ -199,7 +178,7 @@ export default function Navbar({
                     setMobileOpen(false);
                     onLoginClick();
                   }}
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#202033] hover:border-[#655CD0] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
+                  className="bms-btn bms-btn--secondary w-full"
                 >
                   Login
                 </button>
@@ -209,7 +188,7 @@ export default function Navbar({
                     setMobileOpen(false);
                     onCreateBusinessClick();
                   }}
-                  className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
+                  className="bms-btn bms-btn--primary w-full"
                 >
                   Create Your Business
                 </button>

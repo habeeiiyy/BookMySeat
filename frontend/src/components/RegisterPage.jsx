@@ -55,9 +55,9 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
     if (!messages) return null;
     const list = Array.isArray(messages) ? messages : [messages];
     return (
-      <div className="mt-1 space-y-0.5">
+      <div>
         {list.map((msg, idx) => (
-          <p key={idx} className="text-[12px] font-medium text-[#B94646]">
+          <p key={idx} className="bms-field-error">
             {msg}
           </p>
         ))}
@@ -66,39 +66,28 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
   };
 
   return (
-    <section className="py-12 sm:py-16">
+    <section className="py-11 sm:py-14">
       <div className="mx-auto max-w-[480px] px-4 sm:px-6">
-        <div className="rounded-[12px] border border-[#E6E8F0] bg-[#FFFFFF] p-6 sm:p-8">
-          <h1 className="text-[24px] leading-[32px] font-bold tracking-[-0.4px] text-[#202033]">
-            Create your BookMySeat account
-          </h1>
-          <p className="mt-1 text-[14px] leading-[20px] text-[#6E6E82]">
+        <div className="bms-card">
+          <h1 className="bms-page-title">Create your BookMySeat account</h1>
+          <p className="bms-page-subtitle">
             Register as a customer to discover and book local services.
           </p>
 
           {generalError && (
-            <div
-              role="alert"
-              className="mt-4 flex items-start gap-2.5 rounded-[8px] bg-[#FCECEC] px-3.5 py-2.5 text-[13px] font-medium text-[#B94646]"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div role="alert" className="bms-alert bms-alert--error">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{generalError}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             <div>
-              <label
-                htmlFor="reg-username"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="reg-username" className="bms-label">
                 Username
               </label>
-              <div className="relative mt-1.5 flex items-center">
-                <User
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#6E6E82]"
-                  aria-hidden="true"
-                />
+              <div className="bms-input-wrap">
+                <User className="bms-input-icon" aria-hidden="true" />
                 <input
                   id="reg-username"
                   name="username"
@@ -107,7 +96,7 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
                   value={form.username}
                   onChange={handleChange}
                   placeholder="Choose a username"
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] py-2 pl-9 pr-3 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
+                  className="bms-input bms-input--with-icon"
                 />
               </div>
               {renderFieldError('username')}
@@ -115,58 +104,50 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="reg-first-name"
-                  className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-                >
+                <label htmlFor="reg-first-name" className="bms-label">
                   First Name
                 </label>
-                <input
-                  id="reg-first-name"
-                  name="first_name"
-                  type="text"
-                  autoComplete="given-name"
-                  value={form.first_name}
-                  onChange={handleChange}
-                  placeholder="First name"
-                  className="mt-1.5 w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3 py-2 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
-                />
+                <div className="bms-input-wrap">
+                  <input
+                    id="reg-first-name"
+                    name="first_name"
+                    type="text"
+                    autoComplete="given-name"
+                    value={form.first_name}
+                    onChange={handleChange}
+                    placeholder="First name"
+                    className="bms-input"
+                  />
+                </div>
                 {renderFieldError('first_name')}
               </div>
 
               <div>
-                <label
-                  htmlFor="reg-last-name"
-                  className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-                >
+                <label htmlFor="reg-last-name" className="bms-label">
                   Last Name
                 </label>
-                <input
-                  id="reg-last-name"
-                  name="last_name"
-                  type="text"
-                  autoComplete="family-name"
-                  value={form.last_name}
-                  onChange={handleChange}
-                  placeholder="Last name"
-                  className="mt-1.5 w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-3 py-2 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
-                />
+                <div className="bms-input-wrap">
+                  <input
+                    id="reg-last-name"
+                    name="last_name"
+                    type="text"
+                    autoComplete="family-name"
+                    value={form.last_name}
+                    onChange={handleChange}
+                    placeholder="Last name"
+                    className="bms-input"
+                  />
+                </div>
                 {renderFieldError('last_name')}
               </div>
             </div>
 
             <div>
-              <label
-                htmlFor="reg-email"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="reg-email" className="bms-label">
                 Email
               </label>
-              <div className="relative mt-1.5 flex items-center">
-                <Mail
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#6E6E82]"
-                  aria-hidden="true"
-                />
+              <div className="bms-input-wrap">
+                <Mail className="bms-input-icon" aria-hidden="true" />
                 <input
                   id="reg-email"
                   name="email"
@@ -175,24 +156,18 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
                   value={form.email}
                   onChange={handleChange}
                   placeholder="you@example.com"
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] py-2 pl-9 pr-3 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
+                  className="bms-input bms-input--with-icon"
                 />
               </div>
               {renderFieldError('email')}
             </div>
 
             <div>
-              <label
-                htmlFor="reg-password"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="reg-password" className="bms-label">
                 Password
               </label>
-              <div className="relative mt-1.5 flex items-center">
-                <Lock
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#6E6E82]"
-                  aria-hidden="true"
-                />
+              <div className="bms-input-wrap">
+                <Lock className="bms-input-icon" aria-hidden="true" />
                 <input
                   id="reg-password"
                   name="password"
@@ -201,32 +176,26 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
                   value={form.password}
                   onChange={handleChange}
                   placeholder="Create a strong password"
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] py-2 pl-9 pr-10 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
+                  className="bms-input bms-input--with-icon bms-input--with-action"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 p-1 text-[#6E6E82] hover:text-[#202033] cursor-pointer"
+                  className="bms-input-action"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
               {renderFieldError('password')}
             </div>
 
             <div>
-              <label
-                htmlFor="reg-confirm-password"
-                className="block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-[#202033]"
-              >
+              <label htmlFor="reg-confirm-password" className="bms-label">
                 Confirm Password
               </label>
-              <div className="relative mt-1.5 flex items-center">
-                <Lock
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#6E6E82]"
-                  aria-hidden="true"
-                />
+              <div className="bms-input-wrap">
+                <Lock className="bms-input-icon" aria-hidden="true" />
                 <input
                   id="reg-confirm-password"
                   name="confirm_password"
@@ -235,40 +204,28 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
                   value={form.confirm_password}
                   onChange={handleChange}
                   placeholder="Confirm your password"
-                  className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] py-2 pl-9 pr-10 text-[14px] text-[#202033] placeholder:text-[#6E6E82] focus:border-[#655CD0] focus:outline-none"
+                  className="bms-input bms-input--with-icon bms-input--with-action"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
                   aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                  className="absolute right-2.5 p-1 text-[#6E6E82] hover:text-[#202033] cursor-pointer"
+                  className="bms-input-action"
                 >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
               {renderFieldError('confirm_password')}
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="mt-2 w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] disabled:opacity-60 cursor-pointer"
-            >
+            <button type="submit" disabled={isSubmitting} className="bms-btn bms-btn--primary w-full">
               {isSubmitting ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
 
           <p className="mt-6 text-center text-[13px] text-[#6E6E82]">
             Already have an account?{' '}
-            <button
-              type="button"
-              onClick={onSwitchToLogin}
-              className="font-semibold text-[#655CD0] hover:text-[#554BC2] cursor-pointer"
-            >
+            <button type="button" onClick={onSwitchToLogin} className="bms-link-btn">
               Sign in
             </button>
           </p>

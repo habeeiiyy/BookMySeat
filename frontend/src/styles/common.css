@@ -1,0 +1,123 @@
+/* Shared layout & typography primitives */
+.bms-container {
+  @apply mx-auto max-w-[1200px] px-4 sm:px-6;
+}
+
+.bms-section-title {
+  @apply text-[18px] leading-[24px] sm:text-[20px] sm:leading-[28px] font-bold tracking-[-0.2px] text-text-main;
+}
+
+.bms-page-title {
+  @apply text-[22px] leading-[28px] sm:text-[24px] sm:leading-[32px] font-bold tracking-[-0.4px] text-text-main;
+}
+
+.bms-page-subtitle {
+  @apply mt-1 text-[14px] leading-[20px] text-text-secondary;
+}
+
+.bms-card {
+  @apply rounded-[12px] border border-surface-border bg-surface p-6 sm:p-8;
+}
+
+/* Shared buttons & links */
+.bms-btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-[8px] px-4 py-2 text-[14px] leading-[20px] font-semibold cursor-pointer transition-colors duration-120 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple disabled:opacity-60 disabled:cursor-not-allowed;
+}
+
+.bms-btn--primary {
+  @apply border border-brand-purple bg-brand-purple text-white hover:border-brand-purple-hover hover:bg-brand-purple-hover;
+}
+
+.bms-btn--secondary {
+  @apply border border-surface-border bg-surface text-text-main hover:border-brand-purple hover:text-brand-purple;
+}
+
+.bms-btn--danger-outline {
+  @apply border border-surface-border bg-surface text-text-main hover:border-error-text hover:bg-error-bg hover:text-error-text;
+}
+
+.bms-link-btn {
+  @apply font-semibold text-brand-purple hover:text-brand-purple-hover transition-colors duration-120 cursor-pointer;
+}
+
+/* Shared form controls */
+.bms-label {
+  @apply block text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-text-main;
+}
+
+.bms-input-wrap {
+  @apply relative mt-1.5 flex items-center;
+}
+
+.bms-input-icon {
+  @apply pointer-events-none absolute left-3 h-4 w-4 text-text-secondary;
+}
+
+.bms-input {
+  @apply w-full rounded-[8px] border border-surface-border bg-surface px-3 py-2 text-[14px] leading-[20px] text-text-main placeholder:text-text-secondary focus:border-brand-purple focus:outline-none transition-colors duration-120 disabled:bg-app-bg disabled:text-text-secondary;
+}
+
+.bms-input--with-icon {
+  @apply pl-9;
+}
+
+.bms-input--with-action {
+  @apply pr-9;
+}
+
+.bms-input-action {
+  @apply absolute right-2.5 inline-flex items-center justify-center rounded-[4px] p-1 text-text-secondary hover:text-text-main cursor-pointer;
+}
+
+.bms-field-error {
+  @apply mt-1 text-[12px] font-medium text-error-text;
+}
+
+/* Shared alerts, badges & status cards */
+.bms-alert {
+  @apply mt-4 flex items-start gap-2.5 rounded-[8px] px-3.5 py-2.5 text-[13px] font-medium;
+}
+
+.bms-alert--error {
+  @apply bg-error-bg text-error-text;
+}
+
+.bms-alert--success {
+  @apply bg-success-bg text-success-text;
+}
+
+.bms-alert--info {
+  @apply bg-soft-purple text-brand-purple;
+}
+
+.bms-badge {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] leading-[16px] font-semibold tracking-[0.1px];
+}
+
+.bms-badge--purple {
+  @apply bg-soft-purple text-brand-purple;
+}
+
+.bms-badge--warning {
+  @apply bg-warning-bg text-warning-text;
+}
+
+.bms-status-card {
+  @apply flex flex-col items-center rounded-[12px] border border-surface-border bg-surface px-6 py-12 text-center;
+}
+
+.bms-status-icon {
+  @apply flex h-12 w-12 items-center justify-center rounded-full;
+}
+
+.bms-status-icon--purple {
+  @apply bg-soft-purple text-brand-purple;
+}
+
+.bms-status-icon--error {
+  @apply bg-error-bg text-error-text;
+}
+
+.bms-status-icon--success {
+  @apply bg-success-bg text-success-text;
+}

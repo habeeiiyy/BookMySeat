@@ -81,7 +81,7 @@ export default function App() {
       .catch((err) => {
         if (!active || err.name === 'AbortError') return;
         setBusinesses([]);
-        setApiError(err.message || 'Unable to load businesses.');
+        setApiError(err.message || "unable to load business");
         setIsLoading(false);
       });
 
@@ -185,7 +185,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FC] text-[#202033]">
+    <div className="min-h-screen flex flex-col bg-app-bg text-text-main">
       <Navbar
         currentUser={currentUser}
         onNavigate={handleNavigate}
@@ -275,7 +275,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm rounded-[8px] border border-[#E6E8F0] bg-[#25254B] px-4 py-3 text-[13px] font-medium text-[#FFFFFF] shadow-[0_4px_12px_rgba(32,32,51,0.16)]"
+          className="fixed bottom-5 right-5 z-50 max-w-sm rounded-[8px] border border-surface-border bg-primary-dark px-4 py-3 text-[13px] font-medium text-white shadow-[0_4px_12px_rgba(32,32,51,0.16)]"
         >
           {notice}
         </div>

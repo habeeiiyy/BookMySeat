@@ -3,34 +3,36 @@
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  --color-primary-dark: #25254B;
-  --color-on-primary-dark: #FFFFFF;
-  --color-brand-purple: #655CD0;
-  --color-brand-purple-hover: #554BC2;
-  --color-soft-purple: #EFEDFE;
-  --color-accent-lavender: #A99CF5;
+  --color-primary-dark: #25254b;
+  --color-on-primary-dark: #ffffff;
+  --color-brand-purple: #655cd0;
+  --color-brand-purple-hover: #554bc2;
+  --color-soft-purple: #efedfe;
+  --color-accent-lavender: #a99cf5;
 
-  --color-app-bg: #F8F9FC;
-  --color-surface: #FFFFFF;
-  --color-surface-border: #E6E8F0;
+  --color-app-bg: #f8f9fc;
+  --color-surface: #ffffff;
+  --color-surface-border: #e6e8f0;
   --color-text-main: #202033;
-  --color-text-secondary: #6E6E82;
+  --color-text-secondary: #6e6e82;
 
-  --color-success-text: #117F53;
-  --color-success-bg: #E8F8F0;
+  --color-success-text: #117f53;
+  --color-success-bg: #e8f8f0;
   --color-warning-text: #956726;
-  --color-warning-bg: #FDF5E7;
-  --color-error-text: #B94646;
-  --color-error-bg: #FCECEC;
+  --color-warning-bg: #fdf5e7;
+  --color-error-text: #b94646;
+  --color-error-bg: #fcecec;
 
-  --color-phone-bezel: #1E1E38;
+  --color-phone-bezel: #1e1e38;
 }
+
+@import "./styles/common.css";
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #F8F9FC;
+    background-color: #f8f9fc;
     color: #202033;
   }
 

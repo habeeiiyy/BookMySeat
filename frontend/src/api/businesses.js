@@ -102,3 +102,46 @@ export async function registerBusiness(payload, accessToken) {
 
   return data;
 }
+
+
+/**
+ * Fetch active public business categories from the Django REST API.
+ */
+export async function fetchBusinessCategories({ signal } = {}) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/businesses/categories/`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw err;
+    }
+    throw new Error('Network error: Unable to load business categories.');
+  }
+
+  if (!response.ok) {
+    throw new Error(`Unable to load categories (status ${response.status}).`);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Invalid server response: Expected JSON categories.');
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('Invalid server response: Could not parse categories JSON.');
+  }
+
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.results) ? data.results : null;
+  if (!list || !list.every((item) => item && item.id != null && typeof item.name === 'string')) {
+    throw new Error('Invalid response format: Expected a list of categories.');
+  }
+
+  return list;
+}
