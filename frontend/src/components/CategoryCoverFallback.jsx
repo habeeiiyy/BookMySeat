@@ -1,13 +1,15 @@
-import { Sparkles, Flower2, Scissors, Gem, Palette, Store } from 'lucide-react';
+import { Sparkles, Flower2, Scissors, Gem, Palette, PenTool, Store } from 'lucide-react';
 
 const CATEGORY_FALLBACK_MAP = {
   salon: { icon: Sparkles, label: 'Salon' },
   'spa & wellness': { icon: Flower2, label: 'Spa & Wellness' },
   barbershop: { icon: Scissors, label: 'Barbershop' },
-  'barbershop & grooming': { icon: Scissors, label: 'Barbershop' },
+  'barbershop / grooming': { icon: Scissors, label: 'Barbershop / Grooming' },
   'nail & lash': { icon: Gem, label: 'Nail & Lash' },
+  'nail & lash studio': { icon: Gem, label: 'Nail & Lash Studio' },
   makeup: { icon: Palette, label: 'Makeup' },
-  'beauty & makeup': { icon: Palette, label: 'Makeup' },
+  'makeup & bridal': { icon: Palette, label: 'Makeup & Bridal' },
+  'tattoo & piercing': { icon: PenTool, label: 'Tattoo & Piercing' },
 };
 
 /**

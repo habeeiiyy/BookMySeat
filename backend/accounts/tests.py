@@ -210,6 +210,83 @@ class MeAPITests(APITestCase):
         response = self.client.get(self.me_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_authenticated_user_can_update_profile(self):
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
+
+        response = self.client.patch(
+            self.me_url,
+            {'username': 'updateduser', 'first_name': 'Meera', 'last_name': 'Menon'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['username'], 'updateduser')
+        self.assertEqual(response.data['first_name'], 'Meera')
+        self.assertEqual(response.data['last_name'], 'Menon')
+        self.assertNotIn('password', response.data)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, 'updateduser')
+        self.assertEqual(self.user.first_name, 'Meera')
+        self.assertEqual(self.user.last_name, 'Menon')
+
+    def test_patch_me_unauthenticated_returns_401(self):
+        response = self.client.patch(self.me_url, {'first_name': 'Test'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_patch_me_duplicate_username_rejected(self):
+        User.objects.create_user(
+            username='takenname',
+            email='taken@example.com',
+            password='StrongPassword!2026',
+        )
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
+
+        response = self.client.patch(self.me_url, {'username': 'takenname'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('username', response.data)
+
+    def test_patch_me_blank_fields_rejected(self):
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
+
+        response = self.client.patch(self.me_url, {'first_name': '   '}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('first_name', response.data)
+
+    def test_patch_me_cannot_change_role(self):
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
+
+        response = self.client.patch(
+            self.me_url,
+            {'role': User.Role.ADMIN, 'first_name': 'MayaUpdated'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['role'], User.Role.CUSTOMER)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.role, User.Role.CUSTOMER)
+        self.assertEqual(self.user.first_name, 'MayaUpdated')
+
 
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory

@@ -192,12 +192,9 @@ export default function App() {
   const homepageElement = (
     <>
       <HeroSearch
+        currentUser={currentUser}
         query={query}
         onQueryChange={setQuery}
-        category={category}
-        onCategoryChange={setCategory}
-        city={city}
-        onCityChange={setCity}
         onSearchSubmit={() => scrollToSection('explore')}
       />
 
@@ -233,7 +230,7 @@ export default function App() {
         onLogoutClick={handleLogout}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 pb-20 md:pb-0">
         <Routes>
           <Route path="/" element={homepageElement} />
           <Route
@@ -264,7 +261,13 @@ export default function App() {
             path="/profile"
             element={
               <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
-                <ProfilePage user={currentUser} onLogout={handleLogout} />
+                <ProfilePage
+                  user={currentUser}
+                  accessToken={localStorage.getItem(ACCESS_TOKEN_KEY)}
+                  onProfileUpdated={(updatedUser) => setCurrentUser(updatedUser)}
+                  onAuthExpired={handleAuthExpired}
+                  onLogout={handleLogout}
+                />
               </ProtectedRoute>
             }
           />

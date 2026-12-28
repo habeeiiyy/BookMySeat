@@ -12,10 +12,11 @@ async function parseJsonSafe(response) {
   }
 }
 
-function createApiError(data, fallbackMessage) {
+function createApiError(data, fallbackMessage, status) {
   const error = new Error(
     (data && typeof data.detail === 'string' && data.detail) || fallbackMessage
   );
+  error.status = status;
   error.fieldErrors = data && typeof data === 'object' ? data : {};
   return error;
 }
@@ -80,7 +81,38 @@ export async function fetchCurrentUser(accessToken) {
 
   const data = await parseJsonSafe(response);
   if (!response.ok) {
-    throw createApiError(data, 'Unable to load user profile.');
+    throw createApiError(data, 'Unable to load user profile.', response.status);
+  }
+  return data;
+}
+
+export async function updateCurrentUser(payload, accessToken) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/auth/me/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    const err = new Error('Network error: Unable to reach the server.');
+    err.status = 0;
+    throw err;
+  }
+
+  const data = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw createApiError(
+      data,
+      response.status === 401
+        ? 'Your session has expired. Please sign in again.'
+        : 'Unable to update profile. Please check your details.',
+      response.status
+    );
   }
   return data;
 }
