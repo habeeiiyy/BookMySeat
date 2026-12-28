@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, Building2, CheckCircle2, MapPin } from 'lucide-react';
-import { fetchBusinessCategories, registerBusiness } from '../api/businesses';
+import { AlertCircle, ArrowLeft, Building2, CheckCircle2, MapPin, Send } from 'lucide-react';
+import {
+  fetchBusinessCategories,
+  registerBusiness,
+  submitBusinessForReview,
+} from '../api/businesses';
 
 export default function BusinessRegisterPage({
   accessToken,
@@ -20,6 +24,8 @@ export default function BusinessRegisterPage({
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [createdBusiness, setCreatedBusiness] = useState(null);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [submitReviewError, setSubmitReviewError] = useState('');
 
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -150,7 +156,29 @@ export default function BusinessRegisterPage({
     );
   };
 
+  const handleSubmitForReview = async () => {
+    if (!createdBusiness || isSubmittingReview) return;
+
+    setIsSubmittingReview(true);
+    setSubmitReviewError('');
+
+    try {
+      const updated = await submitBusinessForReview(createdBusiness.id, accessToken);
+      setCreatedBusiness(updated);
+    } catch (err) {
+      if (err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      setSubmitReviewError(err.message || 'Unable to submit business for review.');
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
+
   if (createdBusiness) {
+    const isPending = createdBusiness.status === 'pending';
+
     return (
       <section className="py-11 sm:py-14">
         <div className="mx-auto max-w-[560px] px-4 sm:px-6">
@@ -160,7 +188,9 @@ export default function BusinessRegisterPage({
                 <CheckCircle2 size={22} strokeWidth={2} aria-hidden="true" />
               </span>
               <div>
-                <h1 className="bms-page-title">Business Saved as Draft</h1>
+                <h1 className="bms-page-title">
+                  {isPending ? 'Submitted for Review' : 'Business Saved as Draft'}
+                </h1>
                 <p className="bms-page-subtitle">
                   {createdBusiness.name} ({createdBusiness.city})
                 </p>
@@ -169,23 +199,48 @@ export default function BusinessRegisterPage({
 
             <div className="mt-5 space-y-2 rounded-[8px] border border-surface-border bg-app-bg p-4">
               <p className="text-[14px] text-text-main">
-                Your business has been registered with status{' '}
-                <span className="bms-badge bms-badge--warning">{createdBusiness.status}</span>.
+                {isPending ? 'Current business status: ' : 'Your business has been registered with status '}
+                <span className={`bms-badge ${isPending ? 'bms-badge--purple' : 'bms-badge--warning'}`}>
+                  {createdBusiness.status}
+                </span>
+                .
               </p>
               <p className="text-[13px] text-text-secondary">
-                Draft businesses are not publicly visible on the homepage until they are submitted
-                and approved by an administrator.
+                {isPending
+                  ? 'Your business has been submitted for administrator approval. It will become publicly visible once approved.'
+                  : 'Draft businesses are not publicly visible on the homepage until they are submitted and approved by an administrator.'}
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="bms-btn bms-btn--primary mt-6 w-full"
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>Return to Home</span>
-            </button>
+            {submitReviewError && (
+              <div role="alert" className="bms-alert bms-alert--error">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{submitReviewError}</span>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col gap-3">
+              {!isPending && (
+                <button
+                  type="button"
+                  onClick={handleSubmitForReview}
+                  disabled={isSubmittingReview}
+                  className="bms-btn bms-btn--primary w-full"
+                >
+                  <Send size={16} aria-hidden="true" />
+                  <span>{isSubmittingReview ? 'Submitting for Review...' : 'Submit for Review'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onBackHome}
+                className={`bms-btn w-full ${isPending ? 'bms-btn--primary' : 'bms-btn--secondary'}`}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Return to Home</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>

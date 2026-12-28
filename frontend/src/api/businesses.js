@@ -145,3 +145,51 @@ export async function fetchBusinessCategories({ signal } = {}) {
 
   return list;
 }
+
+
+/**
+ * Submit a draft business for administrator review.
+ */
+export async function submitBusinessForReview(businessId, accessToken) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/businesses/${businessId}/submit/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({}),
+    });
+  } catch {
+    const err = new Error('Network error: Unable to reach the server.');
+    err.status = 0;
+    throw err;
+  }
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const message =
+      (data && typeof data.detail === 'string' && data.detail) ||
+      (response.status === 401
+        ? 'Your session has expired. Please sign in again.'
+        : response.status === 403
+          ? 'You do not have permission to submit this business.'
+          : 'Unable to submit business for review.');
+    const err = new Error(message);
+    err.status = response.status;
+    throw err;
+  }
+
+  return data;
+}
