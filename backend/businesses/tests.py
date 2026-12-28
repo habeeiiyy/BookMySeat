@@ -261,3 +261,130 @@ class BusinessCategoryListAPITests(APITestCase):
         )
         for item in response.data:
             self.assertEqual(set(item.keys()), {'id', 'name'})
+
+
+class BusinessSubmitAPITests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username='submit_customer',
+            email='submit_customer@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.other_customer = User.objects.create_user(
+            username='submit_other',
+            email='submit_other@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.owner_role_user = User.objects.create_user(
+            username='submit_owner_role',
+            email='submit_owner_role@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.BUSINESS_OWNER,
+        )
+        self.admin = User.objects.create_user(
+            username='submit_admin',
+            email='submit_admin@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.ADMIN,
+        )
+        self.category = BusinessCategory.objects.create(name='Salon', is_active=True)
+
+    def _create_business(self, owner, biz_status=Business.Status.DRAFT):
+        return Business.objects.create(
+            owner=owner,
+            category=self.category,
+            name='Submit Studio',
+            description='Studio description',
+            address='123 Main St',
+            city='Kochi',
+            status=biz_status,
+        )
+
+    def _authenticate(self, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def _submit_url(self, business_id):
+        return reverse('business-submit', kwargs={'pk': business_id})
+
+    def test_successful_draft_submission(self):
+        business = self._create_business(self.customer, Business.Status.DRAFT)
+        self._authenticate(self.customer)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['status'], Business.Status.PENDING)
+        business.refresh_from_db()
+        self.assertEqual(business.status, Business.Status.PENDING)
+
+    def test_unauthenticated_submit_returns_401(self):
+        business = self._create_business(self.customer, Business.Status.DRAFT)
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_business_owner_role_cannot_submit(self):
+        business = self._create_business(self.owner_role_user, Business.Status.DRAFT)
+        self._authenticate(self.owner_role_user)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_role_cannot_submit(self):
+        business = self._create_business(self.customer, Business.Status.DRAFT)
+        self._authenticate(self.admin)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_cannot_submit_another_users_business(self):
+        business = self._create_business(self.customer, Business.Status.DRAFT)
+        self._authenticate(self.other_customer)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        business.refresh_from_db()
+        self.assertEqual(business.status, Business.Status.DRAFT)
+
+    def test_cannot_submit_pending_business(self):
+        business = self._create_business(self.customer, Business.Status.PENDING)
+        self._authenticate(self.customer)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_submit_approved_business(self):
+        business = self._create_business(self.customer, Business.Status.APPROVED)
+        self._authenticate(self.customer)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_submit_rejected_business(self):
+        business = self._create_business(self.customer, Business.Status.REJECTED)
+        self._authenticate(self.customer)
+
+        response = self.client.post(self._submit_url(business.id), {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_protected_fields_cannot_be_changed_via_request(self):
+        business = self._create_business(self.customer, Business.Status.DRAFT)
+        self._authenticate(self.customer)
+
+        payload = {
+            'owner': self.other_customer.id,
+            'status': Business.Status.APPROVED,
+            'is_active': False,
+            'name': 'Modified Name',
+        }
+        response = self.client.post(self._submit_url(business.id), payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        business.refresh_from_db()
+        self.assertEqual(business.owner, self.customer)
+        self.assertEqual(business.status, Business.Status.PENDING)
+        self.assertTrue(business.is_active)
+        self.assertEqual(business.name, 'Submit Studio')
