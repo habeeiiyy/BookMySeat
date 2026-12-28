@@ -40,3 +40,21 @@ class BusinessCategorySerializer(serializers.ModelSerializer):
         model = BusinessCategory
         fields = ('id', 'name')
         read_only_fields = ('id', 'name')
+
+
+class PublicBusinessSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True, default='')
+
+    class Meta:
+        model = Business
+        fields = (
+            'id',
+            'name',
+            'category',
+            'category_name',
+            'city',
+            'description',
+            'supports_home_service',
+            'requires_deposit',
+        )
+        read_only_fields = fields

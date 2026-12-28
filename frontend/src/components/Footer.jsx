@@ -1,17 +1,12 @@
-export default function Footer({ onNavigate, onLoginClick, onActionNotice }) {
+import { Link } from 'react-router-dom';
+
+export default function Footer({ onExploreClick, onActionNotice }) {
   return (
     <footer className="border-t border-surface-border bg-primary-dark text-white">
       <div className="bms-container py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.5fr_1fr_1fr]">
           <div>
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate('home');
-              }}
-              className="inline-flex items-center gap-2.5 no-underline"
-            >
+            <Link to="/" className="inline-flex items-center gap-2.5 no-underline">
               <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-brand-purple text-white">
                 <svg
                   width="20"
@@ -34,7 +29,7 @@ export default function Footer({ onNavigate, onLoginClick, onActionNotice }) {
               <span className="text-[18px] font-bold tracking-[-0.3px] text-white">
                 BookMySeat
               </span>
-            </a>
+            </Link>
             <p className="mt-3 max-w-[340px] text-[13px] leading-[20px] text-accent-lavender">
               A multi-business appointment booking platform helping customers discover local
               studios, explore services, and book time slots with ease.
@@ -47,37 +42,32 @@ export default function Footer({ onNavigate, onLoginClick, onActionNotice }) {
             </h3>
             <ul className="mt-3 space-y-2.5 text-[14px]">
               <li>
-                <a
-                  href="#home"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate('home');
-                  }}
+                <Link
+                  to="/"
                   className="text-white hover:text-accent-lavender transition-colors duration-120"
                 >
                   Home
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#explore"
+                <Link
+                  to="/#explore"
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigate('explore');
+                    onExploreClick();
                   }}
                   className="text-white hover:text-accent-lavender transition-colors duration-120"
                 >
                   Explore
-                </a>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={onLoginClick}
-                  className="text-white hover:text-accent-lavender transition-colors duration-120 cursor-pointer"
+                <Link
+                  to="/login"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120"
                 >
                   Login
-                </button>
+                </Link>
               </li>
               <li>
                 <button

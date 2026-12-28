@@ -1,10 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { loginUser } from '../api/auth';
 
 export default function LoginPage({
   onSuccess,
-  onSwitchToRegister,
   successMessage,
   infoMessage,
 }) {
@@ -129,9 +129,9 @@ export default function LoginPage({
 
           <p className="mt-6 text-center text-[13px] text-[#6E6E82]">
             New to BookMySeat?{' '}
-            <button type="button" onClick={onSwitchToRegister} className="bms-link-btn">
+            <Link to="/register" className="bms-link-btn">
               Create an account
-            </button>
+            </Link>
           </p>
         </div>
       </div>

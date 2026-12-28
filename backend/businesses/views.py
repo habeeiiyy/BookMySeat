@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
@@ -7,7 +8,49 @@ from rest_framework.views import APIView
 from accounts.permissions import IsCustomer
 
 from .models import Business, BusinessCategory
-from .serializers import BusinessCategorySerializer, BusinessRegistrationSerializer
+from .serializers import (
+    BusinessCategorySerializer,
+    BusinessRegistrationSerializer,
+    PublicBusinessSerializer,
+)
+
+
+class PublicBusinessListView(generics.ListAPIView):
+    serializer_class = PublicBusinessSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        queryset = (
+            Business.objects.select_related('category')
+            .filter(
+                status=Business.Status.APPROVED,
+                is_active=True,
+                category__is_active=True,
+            )
+            .order_by('-created_at', 'id')
+        )
+
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search)
+                | Q(description__icontains=search)
+                | Q(city__icontains=search)
+                | Q(category__name__icontains=search)
+            )
+
+        category = self.request.query_params.get('category', '').strip()
+        if category and category.lower() != 'all':
+            if category.isdigit():
+                queryset = queryset.filter(category_id=int(category))
+            else:
+                queryset = queryset.filter(category__name__icontains=category)
+
+        city = self.request.query_params.get('city', '').strip()
+        if city:
+            queryset = queryset.filter(city__icontains=city)
+
+        return queryset
 
 
 class BusinessCategoryListView(generics.ListAPIView):

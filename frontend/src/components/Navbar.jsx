@@ -1,19 +1,9 @@
 import { useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import { LogOut, Menu, User, X } from 'lucide-react';
 
-export default function Navbar({
-  currentUser,
-  onNavigate,
-  onLoginClick,
-  onCreateBusinessClick,
-  onLogoutClick,
-}) {
+export default function Navbar({ currentUser, onExploreClick, onLogoutClick }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const handleLinkClick = (sectionId) => {
-    setMobileOpen(false);
-    onNavigate(sectionId);
-  };
 
   const displayName = currentUser
     ? [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ') ||
@@ -23,12 +13,9 @@ export default function Navbar({
   return (
     <header className="sticky top-0 z-40 h-[66px] border-b border-surface-border bg-surface shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
       <div className="bms-container flex h-full items-center justify-between">
-        <a
-          href="#home"
-          onClick={(e) => {
-            e.preventDefault();
-            handleLinkClick('home');
-          }}
+        <Link
+          to="/"
+          onClick={() => setMobileOpen(false)}
           className="group inline-flex items-center gap-2.5 no-underline"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-primary-dark text-white transition-colors duration-120 group-hover:bg-brand-purple">
@@ -53,43 +40,47 @@ export default function Navbar({
           <span className="text-[18px] font-bold tracking-[-0.3px] text-text-main">
             BookMy<span className="text-brand-purple">Seat</span>
           </span>
-        </a>
+        </Link>
 
         <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
-          <a
-            href="#home"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkClick('home');
-            }}
-            className="text-[14px] font-semibold text-text-main hover:text-brand-purple transition-colors duration-120"
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `text-[14px] font-semibold transition-colors duration-120 ${
+                isActive ? 'text-text-main' : 'text-text-secondary hover:text-brand-purple'
+              }`
+            }
           >
             Home
-          </a>
-          <a
-            href="#explore"
+          </NavLink>
+          <Link
+            to="/#explore"
             onClick={(e) => {
               e.preventDefault();
-              handleLinkClick('explore');
+              onExploreClick();
             }}
             className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
           >
             Explore
-          </a>
+          </Link>
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
           {currentUser ? (
             <>
-              <span className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main">
+              <Link
+                to="/profile"
+                className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main hover:border-brand-purple transition-colors duration-120"
+              >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
                   <User size={14} aria-hidden="true" />
                 </span>
                 <span>{displayName}</span>
-              </span>
-              <button type="button" onClick={onCreateBusinessClick} className="bms-btn bms-btn--primary">
+              </Link>
+              <Link to="/businesses/register" className="bms-btn bms-btn--primary">
                 Create Your Business
-              </button>
+              </Link>
               <button type="button" onClick={onLogoutClick} className="bms-btn bms-btn--danger-outline">
                 <LogOut size={16} aria-hidden="true" />
                 <span>Logout</span>
@@ -97,12 +88,12 @@ export default function Navbar({
             </>
           ) : (
             <>
-              <button type="button" onClick={onLoginClick} className="bms-btn bms-btn--secondary">
+              <Link to="/login" className="bms-btn bms-btn--secondary">
                 Login
-              </button>
-              <button type="button" onClick={onCreateBusinessClick} className="bms-btn bms-btn--primary">
+              </Link>
+              <Link to="/businesses/register" className="bms-btn bms-btn--primary">
                 Create Your Business
-              </button>
+              </Link>
             </>
           )}
         </div>
@@ -121,44 +112,50 @@ export default function Navbar({
       {mobileOpen && (
         <div className="md:hidden border-b border-surface-border bg-surface p-4 shadow-[0_4px_12px_rgba(32,32,51,0.06)]">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLinkClick('home');
-              }}
-              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-text-main hover:bg-soft-purple hover:text-brand-purple transition-colors duration-120"
+            <NavLink
+              to="/"
+              end
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) =>
+                `rounded-[8px] px-3 py-2.5 text-[14px] font-semibold transition-colors duration-120 ${
+                  isActive
+                    ? 'bg-soft-purple text-brand-purple'
+                    : 'text-text-main hover:bg-soft-purple hover:text-brand-purple'
+                }`
+              }
             >
               Home
-            </a>
-            <a
-              href="#explore"
+            </NavLink>
+            <Link
+              to="/#explore"
               onClick={(e) => {
                 e.preventDefault();
-                handleLinkClick('explore');
+                setMobileOpen(false);
+                onExploreClick();
               }}
               className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-text-secondary hover:bg-soft-purple hover:text-brand-purple transition-colors duration-120"
             >
               Explore
-            </a>
+            </Link>
           </nav>
           <div className="mt-4 flex flex-col gap-2.5 border-t border-surface-border pt-4">
             {currentUser ? (
               <>
-                <div className="flex items-center gap-2 rounded-[8px] bg-app-bg px-3 py-2 text-[14px] font-semibold text-text-main">
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 rounded-[8px] bg-app-bg px-3 py-2 text-[14px] font-semibold text-text-main hover:bg-soft-purple"
+                >
                   <User size={16} className="text-brand-purple" aria-hidden="true" />
                   <span>{displayName}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onCreateBusinessClick();
-                  }}
+                </Link>
+                <Link
+                  to="/businesses/register"
+                  onClick={() => setMobileOpen(false)}
                   className="bms-btn bms-btn--primary w-full"
                 >
                   Create Your Business
-                </button>
+                </Link>
                 <button
                   type="button"
                   onClick={() => {
@@ -172,26 +169,20 @@ export default function Navbar({
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onLoginClick();
-                  }}
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
                   className="bms-btn bms-btn--secondary w-full"
                 >
                   Login
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onCreateBusinessClick();
-                  }}
+                </Link>
+                <Link
+                  to="/businesses/register"
+                  onClick={() => setMobileOpen(false)}
                   className="bms-btn bms-btn--primary w-full"
                 >
                   Create Your Business
-                </button>
+                </Link>
               </>
             )}
           </div>

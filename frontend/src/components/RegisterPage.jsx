@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, User, AlertCircle } from 'lucide-react';
 import { registerUser } from '../api/auth';
 
-export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
+export default function RegisterPage({ onSuccess }) {
   const [form, setForm] = useState({
     username: '',
     first_name: '',
@@ -225,9 +226,9 @@ export default function RegisterPage({ onSuccess, onSwitchToLogin }) {
 
           <p className="mt-6 text-center text-[13px] text-[#6E6E82]">
             Already have an account?{' '}
-            <button type="button" onClick={onSwitchToLogin} className="bms-link-btn">
+            <Link to="/login" className="bms-link-btn">
               Sign in
-            </button>
+            </Link>
           </p>
         </div>
       </div>

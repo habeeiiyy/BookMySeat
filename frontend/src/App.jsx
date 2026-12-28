@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import HeroSearch from './components/HeroSearch';
 import CategorySection from './components/CategorySection';
 import BusinessGrid from './components/BusinessGrid';
 import LoginPage from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
+import ProfilePage from './components/ProfilePage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
+import ProtectedRoute from './components/ProtectedRoute';
 import RoleGuard from './components/RoleGuard';
 import Footer from './components/Footer';
 import { fetchPublicBusinesses } from './api/businesses';
@@ -15,10 +18,14 @@ const ACCESS_TOKEN_KEY = 'bms_access_token';
 const REFRESH_TOKEN_KEY = 'bms_refresh_token';
 
 export default function App() {
-  const [view, setView] = useState('home');
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [currentUser, setCurrentUser] = useState(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(() =>
+    Boolean(localStorage.getItem(ACCESS_TOKEN_KEY))
+  );
   const [loginSuccessMessage, setLoginSuccessMessage] = useState('');
-  const [loginInfoMessage, setLoginInfoMessage] = useState('');
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -41,18 +48,24 @@ export default function App() {
   // Restore authenticated user session if an access token is already stored
   useEffect(() => {
     const token = localStorage.getItem(ACCESS_TOKEN_KEY);
-    if (!token) return;
+    if (!token) {
+      setIsAuthChecking(false);
+      return;
+    }
 
     let active = true;
     fetchCurrentUser(token)
       .then((user) => {
-        if (active) setCurrentUser(user);
+        if (!active) return;
+        setCurrentUser(user);
+        setIsAuthChecking(false);
       })
       .catch(() => {
         if (!active) return;
         localStorage.removeItem(ACCESS_TOKEN_KEY);
         localStorage.removeItem(REFRESH_TOKEN_KEY);
         setCurrentUser(null);
+        setIsAuthChecking(false);
       });
 
     return () => {
@@ -81,7 +94,7 @@ export default function App() {
       .catch((err) => {
         if (!active || err.name === 'AbortError') return;
         setBusinesses([]);
-        setApiError(err.message || "unable to load business");
+        setApiError(err.message || 'Unable to load businesses.');
         setIsLoading(false);
       });
 
@@ -103,9 +116,9 @@ export default function App() {
     }, 3200);
   };
 
-  const handleNavigate = (sectionId) => {
-    if (view !== 'home') {
-      setView('home');
+  const scrollToSection = (sectionId) => {
+    if (location.pathname !== '/') {
+      navigate('/');
       setTimeout(() => {
         const el = document.getElementById(sectionId);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -123,28 +136,16 @@ export default function App() {
     setQuery('');
     setCategory('all');
     setCity('');
-    handleNavigate('explore');
+    scrollToSection('explore');
   };
 
   const handleRetry = () => {
     setRetryCount((count) => count + 1);
   };
 
-  const openLogin = (infoMessage = '') => {
-    setLoginSuccessMessage('');
-    setLoginInfoMessage(infoMessage);
-    setView('login');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleCreateBusinessClick = () => {
-    if (!currentUser) {
-      openLogin('Please sign in with a customer account to register your business.');
-      return;
-    }
-    setView('register-business');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const intendedDestination = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ''}`
+    : '/';
 
   const handleLoginSuccess = async ({ access, refresh, user }) => {
     localStorage.setItem(ACCESS_TOKEN_KEY, access);
@@ -158,114 +159,144 @@ export default function App() {
     }
 
     setLoginSuccessMessage('');
-    setLoginInfoMessage('');
-    setView('home');
+    navigate(intendedDestination, { replace: true });
     showNotice('Signed in successfully.');
   };
 
   const handleRegisterSuccess = () => {
-    setLoginInfoMessage('');
     setLoginSuccessMessage('Account created successfully. Please sign in.');
-    setView('login');
+    navigate('/login');
   };
 
   const handleAuthExpired = () => {
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     setCurrentUser(null);
-    openLogin('Your session has expired. Please sign in again.');
+    navigate('/login', {
+      state: {
+        from: location,
+        message: 'Your session has expired. Please sign in again.',
+      },
+      replace: true,
+    });
   };
 
   const handleLogout = () => {
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     setCurrentUser(null);
-    setView('home');
+    navigate('/');
     showNotice('You have been logged out.');
   };
+
+  const homepageElement = (
+    <>
+      <HeroSearch
+        query={query}
+        onQueryChange={setQuery}
+        category={category}
+        onCategoryChange={setCategory}
+        city={city}
+        onCityChange={setCity}
+        onSearchSubmit={() => scrollToSection('explore')}
+      />
+
+      <CategorySection
+        activeCategory={category}
+        onSelectCategory={(selected) => {
+          setCategory(selected);
+          if (selected !== 'all') {
+            scrollToSection('explore');
+          }
+        }}
+      />
+
+      <BusinessGrid
+        businesses={businesses}
+        isLoading={isLoading}
+        apiError={apiError}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={handleClearFilters}
+        onRetry={handleRetry}
+        onViewDetails={(biz) =>
+          showNotice(`Viewing details for "${biz.name}" will open the business detail page.`)
+        }
+      />
+    </>
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-app-bg text-text-main">
       <Navbar
         currentUser={currentUser}
-        onNavigate={handleNavigate}
-        onLoginClick={() => openLogin('')}
-        onCreateBusinessClick={handleCreateBusinessClick}
+        onExploreClick={() => scrollToSection('explore')}
         onLogoutClick={handleLogout}
       />
 
       <main className="flex-1">
-        {view === 'login' ? (
-          <LoginPage
-            successMessage={loginSuccessMessage}
-            infoMessage={loginInfoMessage}
-            onSuccess={handleLoginSuccess}
-            onSwitchToRegister={() => {
-              setLoginSuccessMessage('');
-              setLoginInfoMessage('');
-              setView('register');
-            }}
-          />
-        ) : view === 'register' ? (
-          <RegisterPage
-            onSuccess={handleRegisterSuccess}
-            onSwitchToLogin={() => openLogin('')}
-          />
-        ) : view === 'register-business' ? (
-          <RoleGuard
-            user={currentUser}
-            requiredRole="customer"
-            onLoginClick={() =>
-              openLogin('Please sign in with a customer account to register your business.')
+        <Routes>
+          <Route path="/" element={homepageElement} />
+          <Route
+            path="/login"
+            element={
+              currentUser ? (
+                <Navigate to={intendedDestination} replace />
+              ) : (
+                <LoginPage
+                  successMessage={loginSuccessMessage}
+                  infoMessage={location.state?.message || ''}
+                  onSuccess={handleLoginSuccess}
+                />
+              )
             }
-            onBackHome={() => setView('home')}
-          >
-            <BusinessRegisterPage
-              accessToken={localStorage.getItem(ACCESS_TOKEN_KEY)}
-              onAuthExpired={handleAuthExpired}
-              onBackHome={() => setView('home')}
-            />
-          </RoleGuard>
-        ) : (
-          <>
-            <HeroSearch
-              query={query}
-              onQueryChange={setQuery}
-              category={category}
-              onCategoryChange={setCategory}
-              city={city}
-              onCityChange={setCity}
-              onSearchSubmit={() => handleNavigate('explore')}
-            />
-
-            <CategorySection
-              activeCategory={category}
-              onSelectCategory={(selected) => {
-                setCategory(selected);
-                if (selected !== 'all') {
-                  handleNavigate('explore');
-                }
-              }}
-            />
-
-            <BusinessGrid
-              businesses={businesses}
-              isLoading={isLoading}
-              apiError={apiError}
-              hasActiveFilters={hasActiveFilters}
-              onClearFilters={handleClearFilters}
-              onRetry={handleRetry}
-              onViewDetails={(biz) =>
-                showNotice(`Viewing details for "${biz.name}" will open the business detail page.`)
-              }
-            />
-          </>
-        )}
+          />
+          <Route
+            path="/register"
+            element={
+              currentUser ? (
+                <Navigate to="/" replace />
+              ) : (
+                <RegisterPage onSuccess={handleRegisterSuccess} />
+              )
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
+                <ProfilePage user={currentUser} onLogout={handleLogout} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/businesses/register"
+            element={
+              <ProtectedRoute
+                user={currentUser}
+                isAuthChecking={isAuthChecking}
+                message="Please sign in with a customer account to register your business."
+              >
+                <RoleGuard
+                  user={currentUser}
+                  requiredRole="customer"
+                  onLoginClick={() => navigate('/login')}
+                  onBackHome={() => navigate('/')}
+                >
+                  <BusinessRegisterPage
+                    accessToken={localStorage.getItem(ACCESS_TOKEN_KEY)}
+                    onAuthExpired={handleAuthExpired}
+                    onBackHome={() => navigate('/')}
+                  />
+                </RoleGuard>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
       <Footer
-        onNavigate={handleNavigate}
-        onLoginClick={() => openLogin('')}
+        onExploreClick={() => scrollToSection('explore')}
         onActionNotice={(label) =>
           showNotice(`${label} page will be added in an upcoming release.`)
         }

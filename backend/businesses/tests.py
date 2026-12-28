@@ -388,3 +388,119 @@ class BusinessSubmitAPITests(APITestCase):
         self.assertEqual(business.status, Business.Status.PENDING)
         self.assertTrue(business.is_active)
         self.assertEqual(business.name, 'Submit Studio')
+
+
+class PublicBusinessListAPITests(APITestCase):
+    def setUp(self):
+        self.list_url = reverse('business-list')
+        self.owner = User.objects.create_user(
+            username='pub_owner',
+            email='pub_owner@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.salon_cat = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.spa_cat = BusinessCategory.objects.create(name='Spa & Wellness', is_active=True)
+        self.inactive_cat = BusinessCategory.objects.create(name='Hidden', is_active=False)
+
+    def _create_business(
+        self,
+        name,
+        category,
+        city='Kochi',
+        description='Quality service.',
+        biz_status=Business.Status.APPROVED,
+        is_active=True,
+    ):
+        return Business.objects.create(
+            owner=self.owner,
+            category=category,
+            name=name,
+            description=description,
+            address='100 Main St',
+            city=city,
+            status=biz_status,
+            is_active=is_active,
+        )
+
+    def test_excludes_unapproved_inactive_and_inactive_category_businesses(self):
+        self._create_business('Draft Studio', self.salon_cat, biz_status=Business.Status.DRAFT)
+        self._create_business('Pending Studio', self.salon_cat, biz_status=Business.Status.PENDING)
+        self._create_business('Rejected Studio', self.salon_cat, biz_status=Business.Status.REJECTED)
+        self._create_business('Inactive Approved', self.salon_cat, is_active=False)
+        self._create_business('Hidden Cat Biz', self.inactive_cat)
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
+    def test_unauthenticated_returns_only_approved_active_businesses(self):
+        b1 = self._create_business('First Salon', self.salon_cat, city='Kochi')
+        b2 = self._create_business('Second Spa', self.spa_cat, city='Calicut')
+        self._create_business('Draft Hidden', self.salon_cat, biz_status=Business.Status.DRAFT)
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+        self.assertEqual([item['id'] for item in response.data], [b2.id, b1.id])
+        self.assertEqual(
+            set(response.data[0].keys()),
+            {
+                'id',
+                'name',
+                'category',
+                'category_name',
+                'city',
+                'description',
+                'supports_home_service',
+                'requires_deposit',
+            },
+        )
+        self.assertEqual(response.data[0]['category_name'], 'Spa & Wellness')
+
+    def test_search_category_city_and_combined_filters(self):
+        kochi_salon = self._create_business(
+            'Aura Hair',
+            self.salon_cat,
+            city='Kochi',
+            description='Precision haircuts and coloring.',
+        )
+        self._create_business(
+            'Calm Spa',
+            self.spa_cat,
+            city='Kochi',
+            description='Relaxing massage therapy.',
+        )
+        self._create_business(
+            'Aura Calicut',
+            self.salon_cat,
+            city='Calicut',
+            description='Hair styling studio.',
+        )
+
+        # Search filter
+        res_search = self.client.get(self.list_url, {'search': 'coloring'})
+        self.assertEqual([b['id'] for b in res_search.data], [kochi_salon.id])
+
+        # Category filter by name
+        res_cat = self.client.get(self.list_url, {'category': 'Salon'})
+        self.assertEqual(len(res_cat.data), 2)
+
+        # Category filter by ID
+        res_cat_id = self.client.get(self.list_url, {'category': str(self.spa_cat.id)})
+        self.assertEqual(len(res_cat_id.data), 1)
+
+        # City filter
+        res_city = self.client.get(self.list_url, {'city': 'kochi'})
+        self.assertEqual(len(res_city.data), 2)
+
+        # Combined filters
+        res_combo = self.client.get(
+            self.list_url, {'search': 'Aura', 'category': 'Salon', 'city': 'Kochi'}
+        )
+        self.assertEqual([b['id'] for b in res_combo.data], [kochi_salon.id])
+
+        # No match
+        res_empty = self.client.get(self.list_url, {'search': 'NonExistentStudio'})
+        self.assertEqual(res_empty.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_empty.data, [])
