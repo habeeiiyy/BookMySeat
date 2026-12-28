@@ -549,3 +549,172 @@ class ChangePasswordAPITests(APITestCase):
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class AdminUserManagementAPITests(APITestCase):
+    def setUp(self):
+        self.list_url = reverse('admin-user-list')
+        self.login_url = reverse('auth-login')
+        self.me_url = reverse('auth-me')
+
+        self.customer = User.objects.create_user(
+            username='cust_one',
+            email='cust_one@example.com',
+            first_name='Aarav',
+            last_name='Menon',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.owner = User.objects.create_user(
+            username='owner_one',
+            email='owner_one@example.com',
+            first_name='Diya',
+            last_name='Nair',
+            password='StrongPassword!2026',
+            role=User.Role.BUSINESS_OWNER,
+        )
+        self.admin = User.objects.create_user(
+            username='admin_one',
+            email='admin_one@example.com',
+            first_name='System',
+            last_name='Admin',
+            password='StrongPassword!2026',
+            role=User.Role.ADMIN,
+        )
+
+    def _authenticate(self, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def test_non_admin_and_unauthenticated_cannot_access_admin_endpoints(self):
+        block_url = reverse('admin-user-block', kwargs={'pk': self.customer.id})
+        unblock_url = reverse('admin-user-unblock', kwargs={'pk': self.customer.id})
+
+        self.assertEqual(self.client.get(self.list_url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.post(block_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        for non_admin in (self.customer, self.owner):
+            self._authenticate(non_admin)
+            self.assertEqual(self.client.get(self.list_url).status_code, status.HTTP_403_FORBIDDEN)
+            self.assertEqual(self.client.post(block_url).status_code, status.HTTP_403_FORBIDDEN)
+            self.assertEqual(self.client.post(unblock_url).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_can_list_users_newest_first_without_passwords(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        now = timezone.now()
+        User.objects.filter(pk=self.customer.pk).update(date_joined=now - timedelta(days=2))
+        User.objects.filter(pk=self.owner.pk).update(date_joined=now - timedelta(days=1))
+        User.objects.filter(pk=self.admin.pk).update(date_joined=now)
+
+        self._authenticate(self.admin)
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 3)
+        self.assertEqual(response.data['page'], 1)
+        self.assertEqual(response.data['total_pages'], 1)
+
+        returned_ids = [item['id'] for item in response.data['results']]
+        self.assertEqual(returned_ids, [self.admin.id, self.owner.id, self.customer.id])
+
+        for item in response.data['results']:
+            self.assertNotIn('password', item)
+            self.assertEqual(
+                set(item.keys()),
+                {'id', 'username', 'email', 'first_name', 'last_name', 'role', 'is_active', 'date_joined'},
+            )
+
+    def test_backend_search_and_pagination(self):
+        # Create extra users to test pagination
+        for i in range(1, 12):
+            User.objects.create_user(
+                username=f'extra_user_{i}',
+                email=f'extra_{i}@example.com',
+                first_name='Extra',
+                last_name=f'User{i}',
+                password='StrongPassword!2026',
+            )
+
+        self._authenticate(self.admin)
+
+        # Page 1 (10 items) and Page 2 (4 items)
+        page1 = self.client.get(self.list_url, {'page': 1})
+        self.assertEqual(page1.status_code, status.HTTP_200_OK)
+        self.assertEqual(page1.data['count'], 14)
+        self.assertEqual(page1.data['total_pages'], 2)
+        self.assertEqual(len(page1.data['results']), 10)
+
+        page2 = self.client.get(self.list_url, {'page': 2})
+        self.assertEqual(page2.status_code, status.HTTP_200_OK)
+        self.assertEqual(page2.data['page'], 2)
+        self.assertEqual(len(page2.data['results']), 4)
+
+        # Search by first_name / email / username
+        search_res = self.client.get(self.list_url, {'search': 'Diya'})
+        self.assertEqual(search_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(search_res.data['count'], 1)
+        self.assertEqual(search_res.data['results'][0]['id'], self.owner.id)
+
+        # Search with pagination
+        extra_search = self.client.get(self.list_url, {'search': 'Extra', 'page': 2})
+        self.assertEqual(extra_search.status_code, status.HTTP_200_OK)
+        self.assertEqual(extra_search.data['count'], 11)
+        self.assertEqual(extra_search.data['total_pages'], 2)
+        self.assertEqual(len(extra_search.data['results']), 1)
+
+        # Empty search results
+        empty_res = self.client.get(self.list_url, {'search': 'NoSuchUserXYZ'})
+        self.assertEqual(empty_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(empty_res.data['count'], 0)
+        self.assertEqual(empty_res.data['results'], [])
+
+    def test_admin_cannot_block_self(self):
+        self._authenticate(self.admin)
+        self_block_url = reverse('admin-user-block', kwargs={'pk': self.admin.id})
+        response = self.client.post(self_block_url)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_block_and_unblock_user_and_blocked_user_cannot_auth(self):
+        self._authenticate(self.admin)
+        block_url = reverse('admin-user-block', kwargs={'pk': self.customer.id})
+        unblock_url = reverse('admin-user-unblock', kwargs={'pk': self.customer.id})
+
+        # Block customer
+        block_res = self.client.post(block_url)
+        self.assertEqual(block_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(block_res.data['is_active'])
+        self.customer.refresh_from_db()
+        self.assertFalse(self.customer.is_active)
+
+        # Blocked user cannot log in or access protected /api/auth/me/
+        self.client.credentials()
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'cust_one', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        cust_token = str(RefreshToken.for_user(self.customer).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Unblock customer
+        self._authenticate(self.admin)
+        unblock_res = self.client.post(unblock_url)
+        self.assertEqual(unblock_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(unblock_res.data['is_active'])
+
+        # Unblocked user can log in again
+        self.client.credentials()
+        relogin_res = self.client.post(
+            self.login_url,
+            {'username': 'cust_one', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(relogin_res.status_code, status.HTTP_200_OK)

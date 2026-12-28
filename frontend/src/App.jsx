@@ -11,6 +11,7 @@ import EditProfilePage from './components/EditProfilePage';
 import ChangePasswordPage from './components/ChangePasswordPage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
 import OwnerDashboardPage from './components/OwnerDashboardPage';
+import AdminUsersPage from './components/AdminUsersPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleGuard from './components/RoleGuard';
 import Footer from './components/Footer';
@@ -337,6 +338,25 @@ export default function App() {
                   accessToken={getAccessToken()}
                   onAuthExpired={handleAuthExpired}
                 />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
+                <RoleGuard
+                  user={currentUser}
+                  requiredRole="admin"
+                  onLoginClick={() => navigate('/login')}
+                  onBackHome={() => navigate('/')}
+                >
+                  <AdminUsersPage
+                    currentUser={currentUser}
+                    onAuthExpired={handleAuthExpired}
+                  />
+                </RoleGuard>
               </ProtectedRoute>
             }
           />

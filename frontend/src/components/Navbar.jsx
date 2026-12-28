@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock, Compass, Home, LogOut, Store, User } from 'lucide-react';
+import { CheckCircle2, Clock, Compass, Home, LogOut, Shield, Store, User } from 'lucide-react';
 
 export default function Navbar({
   currentUser,
@@ -28,6 +28,8 @@ export default function Navbar({
       document.removeEventListener('keydown', handleEscape);
     };
   }, []);
+
+  const isAdmin = currentUser?.role === 'admin';
 
   const displayName = currentUser
     ? [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ') ||
@@ -116,7 +118,10 @@ export default function Navbar({
     <>
       <header className="sticky top-0 z-40 h-[60px] md:h-[66px] border-b border-primary-dark md:border-surface-border bg-primary-dark md:bg-surface shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
         <div className="bms-container flex h-full items-center justify-between">
-          <Link to="/" className="group inline-flex items-center gap-2.5 no-underline">
+          <Link
+            to={isAdmin ? '/admin/users' : '/'}
+            className="group inline-flex items-center gap-2.5 no-underline"
+          >
             <span className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-[8px] bg-brand-purple md:bg-primary-dark text-white transition-colors duration-120 group-hover:bg-brand-purple">
               <svg
                 width="18"
@@ -141,44 +146,69 @@ export default function Navbar({
             </span>
           </Link>
 
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `text-[14px] font-semibold transition-colors duration-120 ${
-                  isActive ? 'text-text-main' : 'text-text-secondary hover:text-brand-purple'
-                }`
-              }
-            >
-              Home
-            </NavLink>
-            <Link
-              to="/#explore"
-              onClick={(e) => {
-                e.preventDefault();
-                onExploreClick();
-              }}
-              className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
-            >
-              Explore
-            </Link>
-          </nav>
+          {!isAdmin && (
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `text-[14px] font-semibold transition-colors duration-120 ${
+                    isActive ? 'text-text-main' : 'text-text-secondary hover:text-brand-purple'
+                  }`
+                }
+              >
+                Home
+              </NavLink>
+              <Link
+                to="/#explore"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onExploreClick();
+                }}
+                className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
+              >
+                Explore
+              </Link>
+            </nav>
+          )}
 
-          {/* Right Actions (Desktop + Mobile Start a Business entry point) */}
+          {/* Right Actions */}
           <div className="relative flex items-center gap-2 md:gap-3" ref={panelRef}>
-            <button
-              type="button"
-              onClick={() => setPanelOpen((open) => !open)}
-              aria-expanded={panelOpen}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 md:border-surface-border bg-phone-bezel md:bg-surface px-3 py-1.5 md:py-2 text-[12px] md:text-[13px] font-semibold text-white md:text-text-main hover:border-brand-purple md:hover:text-brand-purple transition-colors duration-120 cursor-pointer"
-            >
-              <Store size={15} className="text-accent-lavender md:text-brand-purple" aria-hidden="true" />
-              <span>Start a Business</span>
-            </button>
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={() => setPanelOpen((open) => !open)}
+                aria-expanded={panelOpen}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 md:border-surface-border bg-phone-bezel md:bg-surface px-3 py-1.5 md:py-2 text-[12px] md:text-[13px] font-semibold text-white md:text-text-main hover:border-brand-purple md:hover:text-brand-purple transition-colors duration-120 cursor-pointer"
+              >
+                <Store size={15} className="text-accent-lavender md:text-brand-purple" aria-hidden="true" />
+                <span>Start a Business</span>
+              </button>
+            )}
 
             <div className="hidden md:flex items-center gap-3">
-              {currentUser ? (
+              {isAdmin ? (
+                <>
+                  <Link to="/admin/users" className="bms-btn bms-btn--secondary">
+                    <Shield size={15} className="text-brand-purple" aria-hidden="true" />
+                    <span>Admin Panel</span>
+                  </Link>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+                      <Shield size={13} aria-hidden="true" />
+                    </span>
+                    <span>@{currentUser.username}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onLogoutClick}
+                    className="bms-btn bms-btn--danger-outline"
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : currentUser ? (
                 <>
                   <Link
                     to="/profile"
@@ -205,63 +235,89 @@ export default function Navbar({
               )}
             </div>
 
-            {panelOpen && renderStartBusinessPanel()}
+            {!isAdmin && panelOpen && renderStartBusinessPanel()}
           </div>
         </div>
       </header>
 
-      {/* Mobile Bottom 4-Tab Bar */}
+      {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-0 left-0 right-0 z-40 flex h-[64px] items-center justify-around border-t border-surface-border bg-surface md:hidden"
       >
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
-              isActive ? 'text-brand-purple' : 'text-text-secondary'
-            }`
-          }
-        >
-          <Home size={20} strokeWidth={2} aria-hidden="true" />
-          <span>Home</span>
-        </NavLink>
+        {isAdmin ? (
+          <>
+            <NavLink
+              to="/admin/users"
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                  isActive ? 'text-brand-purple' : 'text-text-secondary'
+                }`
+              }
+            >
+              <Shield size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Admin Panel</span>
+            </NavLink>
+            <button
+              type="button"
+              onClick={onLogoutClick}
+              className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-error-text cursor-pointer"
+            >
+              <LogOut size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Logout</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                  isActive ? 'text-brand-purple' : 'text-text-secondary'
+                }`
+              }
+            >
+              <Home size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Home</span>
+            </NavLink>
 
-        <Link
-          to="/#explore"
-          onClick={(e) => {
-            e.preventDefault();
-            onExploreClick();
-          }}
-          className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:text-brand-purple"
-        >
-          <Compass size={20} strokeWidth={2} aria-hidden="true" />
-          <span>Explore</span>
-        </Link>
+            <Link
+              to="/#explore"
+              onClick={(e) => {
+                e.preventDefault();
+                onExploreClick();
+              }}
+              className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:text-brand-purple"
+            >
+              <Compass size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Explore</span>
+            </Link>
 
-        <button
-          type="button"
-          onClick={() => setPanelOpen((open) => !open)}
-          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold cursor-pointer ${
-            panelOpen ? 'text-brand-purple' : 'text-text-secondary'
-          }`}
-        >
-          <Store size={20} strokeWidth={2} aria-hidden="true" />
-          <span>Business</span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setPanelOpen((open) => !open)}
+              className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                panelOpen ? 'text-brand-purple' : 'text-text-secondary'
+              }`}
+            >
+              <Store size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Business</span>
+            </button>
 
-        <NavLink
-          to={currentUser ? '/profile' : '/login'}
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
-              isActive ? 'text-brand-purple' : 'text-text-secondary'
-            }`
-          }
-        >
-          <User size={20} strokeWidth={2} aria-hidden="true" />
-          <span>{currentUser ? 'Profile' : 'Login'}</span>
-        </NavLink>
+            <NavLink
+              to={currentUser ? '/profile' : '/login'}
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                  isActive ? 'text-brand-purple' : 'text-text-secondary'
+                }`
+              }
+            >
+              <User size={20} strokeWidth={2} aria-hidden="true" />
+              <span>{currentUser ? 'Profile' : 'Login'}</span>
+            </NavLink>
+          </>
+        )}
       </nav>
     </>
   );
