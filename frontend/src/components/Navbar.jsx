@@ -1,15 +1,119 @@
-import { Link, NavLink } from 'react-router-dom';
-import { Building2, Compass, Home, LogOut, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Clock, Compass, Home, LogOut, Store, User } from 'lucide-react';
 
-export default function Navbar({ currentUser, onExploreClick, onLogoutClick }) {
+export default function Navbar({
+  currentUser,
+  businessStatus,
+  onExploreClick,
+  onLogoutClick,
+}) {
+  const navigate = useNavigate();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (panelRef.current && !panelRef.current.contains(event.target)) {
+        setPanelOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setPanelOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
   const displayName = currentUser
     ? [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ') ||
       currentUser.username
     : '';
 
+  const state = businessStatus?.state || 'none';
+  const business = businessStatus?.business || null;
+
+  const renderStartBusinessPanel = () => (
+    <div
+      role="dialog"
+      aria-label="Start a Business"
+      className="absolute right-0 top-full z-50 mt-2 w-[300px] sm:w-[320px] rounded-[12px] border border-surface-border bg-surface p-4 shadow-[0_8px_24px_rgba(32,32,51,0.12)]"
+    >
+      {state === 'approved' ? (
+        <div className="space-y-3">
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success-bg text-success-text">
+              <CheckCircle2 size={16} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-bold text-text-main">Business Approved</p>
+              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                {business?.name
+                  ? `${business.name} is approved and ready to manage.`
+                  : 'Your business is approved and active on BookMySeat.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPanelOpen(false);
+              navigate('/owner/dashboard');
+            }}
+            className="bms-btn bms-btn--primary w-full"
+          >
+            Manage Your Business
+          </button>
+        </div>
+      ) : state === 'pending' ? (
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warning-bg text-warning-text">
+            <Clock size={16} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-[14px] font-bold text-text-main">Pending Approval</p>
+            <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+              {business?.name
+                ? `${business.name} is currently being reviewed by an administrator.`
+                : 'Your business registration is currently being reviewed by an administrator.'}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-soft-purple text-brand-purple">
+              <Store size={16} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-bold text-text-main">Start a Business</p>
+              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                Reach local customers, showcase your services, and manage appointments on
+                BookMySeat.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPanelOpen(false);
+              navigate('/businesses/register');
+            }}
+            className="bms-btn bms-btn--primary w-full"
+          >
+            Register Your Business
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
-      {/* Desktop white navbar + Mobile dark #25254B top bar (matches Figma shell) */}
       <header className="sticky top-0 z-40 h-[60px] md:h-[66px] border-b border-primary-dark md:border-surface-border bg-primary-dark md:bg-surface shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
         <div className="bms-container flex h-full items-center justify-between">
           <Link to="/" className="group inline-flex items-center gap-2.5 no-underline">
@@ -37,7 +141,6 @@ export default function Navbar({ currentUser, onExploreClick, onLogoutClick }) {
             </span>
           </Link>
 
-          {/* Desktop Center Nav */}
           <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
             <NavLink
               to="/"
@@ -62,62 +165,52 @@ export default function Navbar({ currentUser, onExploreClick, onLogoutClick }) {
             </Link>
           </nav>
 
-          {/* Desktop Right Actions */}
-          <div className="hidden md:flex items-center gap-3">
-            {currentUser ? (
-              <>
-                <Link
-                  to="/profile"
-                  className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main hover:border-brand-purple transition-colors duration-120"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
-                    <User size={14} aria-hidden="true" />
-                  </span>
-                  <span>{displayName}</span>
-                </Link>
-                <Link to="/businesses/register" className="bms-btn bms-btn--primary">
-                  Create Your Business
-                </Link>
-                <button type="button" onClick={onLogoutClick} className="bms-btn bms-btn--danger-outline">
-                  <LogOut size={16} aria-hidden="true" />
-                  <span>Logout</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="bms-btn bms-btn--secondary">
+          {/* Right Actions (Desktop + Mobile Start a Business entry point) */}
+          <div className="relative flex items-center gap-2 md:gap-3" ref={panelRef}>
+            <button
+              type="button"
+              onClick={() => setPanelOpen((open) => !open)}
+              aria-expanded={panelOpen}
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 md:border-surface-border bg-phone-bezel md:bg-surface px-3 py-1.5 md:py-2 text-[12px] md:text-[13px] font-semibold text-white md:text-text-main hover:border-brand-purple md:hover:text-brand-purple transition-colors duration-120 cursor-pointer"
+            >
+              <Store size={15} className="text-accent-lavender md:text-brand-purple" aria-hidden="true" />
+              <span>Start a Business</span>
+            </button>
+
+            <div className="hidden md:flex items-center gap-3">
+              {currentUser ? (
+                <>
+                  <Link
+                    to="/profile"
+                    className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main hover:border-brand-purple transition-colors duration-120"
+                  >
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+                      <User size={14} aria-hidden="true" />
+                    </span>
+                    <span>{displayName}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onLogoutClick}
+                    className="bms-btn bms-btn--danger-outline"
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : (
+                <Link to="/login" className="bms-btn bms-btn--primary">
                   Login
                 </Link>
-                <Link to="/businesses/register" className="bms-btn bms-btn--primary">
-                  Create Your Business
-                </Link>
-              </>
-            )}
-          </div>
+              )}
+            </div>
 
-          {/* Mobile Top-Right Action */}
-          <div className="flex md:hidden items-center gap-2">
-            {currentUser ? (
-              <Link
-                to="/profile"
-                className="inline-flex items-center gap-1.5 rounded-full bg-phone-bezel px-3 py-1 text-[12px] font-semibold text-white"
-              >
-                <User size={13} className="text-accent-lavender" aria-hidden="true" />
-                <span className="max-w-[120px] truncate">Hi, {currentUser.username}</span>
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="rounded-[8px] bg-brand-purple px-3 py-1.5 text-[12px] font-semibold text-white"
-              >
-                Login
-              </Link>
-            )}
+            {panelOpen && renderStartBusinessPanel()}
           </div>
         </div>
       </header>
 
-      {/* Mobile Bottom 4-Tab Bar (matches Figma Customer Mobile shell) */}
+      {/* Mobile Bottom 4-Tab Bar */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-0 left-0 right-0 z-40 flex h-[64px] items-center justify-around border-t border-surface-border bg-surface md:hidden"
@@ -147,17 +240,16 @@ export default function Navbar({ currentUser, onExploreClick, onLogoutClick }) {
           <span>Explore</span>
         </Link>
 
-        <NavLink
-          to="/businesses/register"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
-              isActive ? 'text-brand-purple' : 'text-text-secondary'
-            }`
-          }
+        <button
+          type="button"
+          onClick={() => setPanelOpen((open) => !open)}
+          className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+            panelOpen ? 'text-brand-purple' : 'text-text-secondary'
+          }`}
         >
-          <Building2 size={20} strokeWidth={2} aria-hidden="true" />
+          <Store size={20} strokeWidth={2} aria-hidden="true" />
           <span>Business</span>
-        </NavLink>
+        </button>
 
         <NavLink
           to={currentUser ? '/profile' : '/login'}

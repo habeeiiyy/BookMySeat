@@ -141,3 +141,50 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if not cleaned:
             raise serializers.ValidationError('Last name cannot be blank.')
         return cleaned
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(
+        write_only=True,
+        required=True,
+        allow_blank=False,
+        style={'input_type': 'password'},
+    )
+    new_password = serializers.CharField(
+        write_only=True,
+        required=True,
+        allow_blank=False,
+        style={'input_type': 'password'},
+    )
+    confirm_new_password = serializers.CharField(
+        write_only=True,
+        required=True,
+        allow_blank=False,
+        style={'input_type': 'password'},
+    )
+
+    def validate_current_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError('Current password is incorrect.')
+        return value
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['confirm_new_password']:
+            raise serializers.ValidationError(
+                {'confirm_new_password': 'New passwords do not match.'}
+            )
+
+        user = self.context['request'].user
+        try:
+            validate_password(attrs['new_password'], user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'new_password': list(exc.messages)})
+
+        return attrs
+
+    def save(self):
+        user = self.context['request'].user
+        user.set_password(self.validated_data['new_password'])
+        user.save(update_fields=['password'])
+        return user

@@ -191,3 +191,77 @@ export async function submitBusinessForReview(businessId, accessToken) {
 
   return data;
 }
+
+
+/**
+ * Fetch the authenticated user's current business registration state
+ * ('none' | 'pending' | 'approved').
+ */
+export async function fetchMyBusinessStatus(accessToken) {
+  let response;
+  try {
+    response = await authFetch(`${API_BASE_URL}/api/businesses/my-status/`, {
+      method: 'GET',
+      tokenOverride: accessToken,
+    });
+  } catch (err) {
+    if (err.status === 401) throw err;
+    const netErr = new Error('Network error: Unable to reach the server.');
+    netErr.status = 0;
+    throw netErr;
+  }
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const err = new Error((data && data.detail) || 'Unable to load business status.');
+    err.status = response.status;
+    throw err;
+  }
+
+  return data || { state: 'none', business: null };
+}
+
+/**
+ * Fetch the approved business owner dashboard data (protected on backend).
+ */
+export async function fetchOwnerDashboard(accessToken) {
+  let response;
+  try {
+    response = await authFetch(`${API_BASE_URL}/api/businesses/owner/dashboard/`, {
+      method: 'GET',
+      tokenOverride: accessToken,
+    });
+  } catch (err) {
+    if (err.status === 401) throw err;
+    const netErr = new Error('Network error: Unable to reach the server.');
+    netErr.status = 0;
+    throw netErr;
+  }
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const err = new Error((data && data.detail) || 'Unable to load owner dashboard.');
+    err.status = response.status;
+    throw err;
+  }
+
+  return data;
+}

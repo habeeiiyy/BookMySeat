@@ -233,3 +233,33 @@ export async function updateCurrentUser(payload, accessToken) {
   }
   return data;
 }
+
+
+export async function changePassword(payload, accessToken) {
+  let response;
+  try {
+    response = await authFetch(`${API_BASE_URL}/api/auth/change-password/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      tokenOverride: accessToken,
+    });
+  } catch (err) {
+    if (err.status === 401) throw err;
+    const netErr = new Error('Network error: Unable to reach the server.');
+    netErr.status = 0;
+    throw netErr;
+  }
+
+  const data = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw createApiError(
+      data,
+      response.status === 401
+        ? 'Your session has expired. Please sign in again.'
+        : 'Unable to change password. Please check your details.',
+      response.status
+    );
+  }
+  return data;
+}

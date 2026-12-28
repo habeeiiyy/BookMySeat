@@ -504,3 +504,77 @@ class PublicBusinessListAPITests(APITestCase):
         res_empty = self.client.get(self.list_url, {'search': 'NonExistentStudio'})
         self.assertEqual(res_empty.status_code, status.HTTP_200_OK)
         self.assertEqual(res_empty.data, [])
+
+
+class OwnerStatusAndDashboardAPITests(APITestCase):
+    def setUp(self):
+        self.status_url = reverse('business-my-status')
+        self.dashboard_url = reverse('business-owner-dashboard')
+        self.user = User.objects.create_user(
+            username='entry_user',
+            email='entry_user@example.com',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.category = BusinessCategory.objects.create(name='Salon', is_active=True)
+
+    def _authenticate(self):
+        token = str(RefreshToken.for_user(self.user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def _create_business(self, biz_status, is_active=True):
+        return Business.objects.create(
+            owner=self.user,
+            category=self.category,
+            name='Entry Studio',
+            description='Studio description.',
+            address='12 Main Rd',
+            city='Kochi',
+            status=biz_status,
+            is_active=is_active,
+        )
+
+    def test_unauthenticated_requests_rejected(self):
+        self.assertEqual(self.client.get(self.status_url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_state_none_and_dashboard_forbidden(self):
+        self._authenticate()
+        status_res = self.client.get(self.status_url)
+        self.assertEqual(status_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(status_res.data, {'state': 'none', 'business': None})
+
+        dash_res = self.client.get(self.dashboard_url)
+        self.assertEqual(dash_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_state_pending_and_dashboard_forbidden(self):
+        self._create_business(Business.Status.PENDING)
+        self._authenticate()
+
+        status_res = self.client.get(self.status_url)
+        self.assertEqual(status_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(status_res.data['state'], 'pending')
+        self.assertEqual(status_res.data['business']['name'], 'Entry Studio')
+
+        dash_res = self.client.get(self.dashboard_url)
+        self.assertEqual(dash_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_draft_and_rejected_cannot_access_owner_dashboard(self):
+        self._create_business(Business.Status.DRAFT)
+        self._create_business(Business.Status.REJECTED)
+        self._authenticate()
+
+        self.assertEqual(self.client.get(self.dashboard_url).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_state_approved_allows_owner_dashboard(self):
+        self._create_business(Business.Status.APPROVED)
+        self._authenticate()
+
+        status_res = self.client.get(self.status_url)
+        self.assertEqual(status_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(status_res.data['state'], 'approved')
+
+        dash_res = self.client.get(self.dashboard_url)
+        self.assertEqual(dash_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(dash_res.data['name'], 'Entry Studio')
+        self.assertEqual(dash_res.data['status'], Business.Status.APPROVED)

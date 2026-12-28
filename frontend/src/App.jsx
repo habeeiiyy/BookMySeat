@@ -7,11 +7,14 @@ import BusinessGrid from './components/BusinessGrid';
 import LoginPage from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
 import ProfilePage from './components/ProfilePage';
+import EditProfilePage from './components/EditProfilePage';
+import ChangePasswordPage from './components/ChangePasswordPage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
+import OwnerDashboardPage from './components/OwnerDashboardPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleGuard from './components/RoleGuard';
 import Footer from './components/Footer';
-import { fetchPublicBusinesses } from './api/businesses';
+import { fetchMyBusinessStatus, fetchPublicBusinesses } from './api/businesses';
 import {
   clearTokens,
   fetchCurrentUser,
@@ -25,6 +28,7 @@ export default function App() {
   const location = useLocation();
 
   const [currentUser, setCurrentUser] = useState(null);
+  const [businessStatus, setBusinessStatus] = useState({ state: 'none', business: null });
   const [isAuthChecking, setIsAuthChecking] = useState(() => Boolean(getAccessToken()));
   const [loginSuccessMessage, setLoginSuccessMessage] = useState('');
 
@@ -46,6 +50,15 @@ export default function App() {
     };
   }, []);
 
+  const loadBusinessStatus = async (token) => {
+    try {
+      const statusData = await fetchMyBusinessStatus(token);
+      setBusinessStatus(statusData);
+    } catch {
+      setBusinessStatus({ state: 'none', business: null });
+    }
+  };
+
   // Restore authenticated user session if an access token is already stored
   useEffect(() => {
     const token = getAccessToken();
@@ -60,11 +73,13 @@ export default function App() {
         if (!active) return;
         setCurrentUser(user);
         setIsAuthChecking(false);
+        loadBusinessStatus(getAccessToken());
       })
       .catch(() => {
         if (!active) return;
         clearTokens();
         setCurrentUser(null);
+        setBusinessStatus({ state: 'none', business: null });
         setIsAuthChecking(false);
       });
 
@@ -158,6 +173,7 @@ export default function App() {
     }
 
     setLoginSuccessMessage('');
+    await loadBusinessStatus(access);
     navigate(intendedDestination, { replace: true });
     showNotice('Signed in successfully.');
   };
@@ -170,6 +186,7 @@ export default function App() {
   const handleAuthExpired = () => {
     clearTokens();
     setCurrentUser(null);
+    setBusinessStatus({ state: 'none', business: null });
     navigate('/login', {
       state: {
         from: location,
@@ -182,6 +199,7 @@ export default function App() {
   const handleLogout = async () => {
     await logoutUser();
     setCurrentUser(null);
+    setBusinessStatus({ state: 'none', business: null });
     navigate('/');
     showNotice('You have been logged out.');
   };
@@ -223,6 +241,7 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-app-bg text-text-main">
       <Navbar
         currentUser={currentUser}
+        businessStatus={businessStatus}
         onExploreClick={() => scrollToSection('explore')}
         onLogoutClick={handleLogout}
       />
@@ -258,12 +277,30 @@ export default function App() {
             path="/profile"
             element={
               <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
-                <ProfilePage
+                <ProfilePage user={currentUser} onLogout={handleLogout} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile/edit"
+            element={
+              <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
+                <EditProfilePage
                   user={currentUser}
                   accessToken={getAccessToken()}
                   onProfileUpdated={(updatedUser) => setCurrentUser(updatedUser)}
                   onAuthExpired={handleAuthExpired}
-                  onLogout={handleLogout}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile/change-password"
+            element={
+              <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
+                <ChangePasswordPage
+                  accessToken={getAccessToken()}
+                  onAuthExpired={handleAuthExpired}
                 />
               </ProtectedRoute>
             }
@@ -284,10 +321,22 @@ export default function App() {
                 >
                   <BusinessRegisterPage
                     accessToken={getAccessToken()}
+                    onBusinessUpdated={() => loadBusinessStatus(getAccessToken())}
                     onAuthExpired={handleAuthExpired}
                     onBackHome={() => navigate('/')}
                   />
                 </RoleGuard>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/owner/dashboard"
+            element={
+              <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
+                <OwnerDashboardPage
+                  accessToken={getAccessToken()}
+                  onAuthExpired={handleAuthExpired}
+                />
               </ProtectedRoute>
             }
           />

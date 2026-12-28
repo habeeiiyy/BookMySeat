@@ -58,3 +58,25 @@ class PublicBusinessSerializer(serializers.ModelSerializer):
             'requires_deposit',
         )
         read_only_fields = fields
+
+
+class OwnerBusinessDetailSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True, default='')
+
+    class Meta:
+        model = Business
+        fields = (
+            'id',
+            'name',
+            'category',
+            'category_name',
+            'description',
+            'address',
+            'city',
+            'status',
+            'supports_home_service',
+            'requires_deposit',
+            'is_active',
+            'created_at',
+        )
+        read_only_fields = fields

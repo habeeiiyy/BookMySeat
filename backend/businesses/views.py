@@ -1,16 +1,18 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsCustomer
 
 from .models import Business, BusinessCategory
+from .permissions import HasApprovedBusiness
 from .serializers import (
     BusinessCategorySerializer,
     BusinessRegistrationSerializer,
+    OwnerBusinessDetailSerializer,
     PublicBusinessSerializer,
 )
 
@@ -94,3 +96,56 @@ class BusinessSubmitView(APIView):
 
         serializer = BusinessRegistrationSerializer(business)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class MyBusinessStatusView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        approved = (
+            Business.objects.select_related('category')
+            .filter(owner=request.user, status=Business.Status.APPROVED, is_active=True)
+            .order_by('-created_at', '-id')
+            .first()
+        )
+        if approved:
+            return Response(
+                {
+                    'state': 'approved',
+                    'business': OwnerBusinessDetailSerializer(approved).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        pending = (
+            Business.objects.select_related('category')
+            .filter(owner=request.user, status=Business.Status.PENDING)
+            .order_by('-created_at', '-id')
+            .first()
+        )
+        if pending:
+            return Response(
+                {
+                    'state': 'pending',
+                    'business': OwnerBusinessDetailSerializer(pending).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        return Response({'state': 'none', 'business': None}, status=status.HTTP_200_OK)
+
+
+class OwnerDashboardView(APIView):
+    permission_classes = [HasApprovedBusiness]
+
+    def get(self, request):
+        business = (
+            Business.objects.select_related('category')
+            .filter(owner=request.user, status=Business.Status.APPROVED, is_active=True)
+            .order_by('-created_at', '-id')
+            .first()
+        )
+        return Response(
+            OwnerBusinessDetailSerializer(business).data,
+            status=status.HTTP_200_OK,
+        )

@@ -8,6 +8,7 @@ import {
 
 export default function BusinessRegisterPage({
   accessToken,
+  onBusinessUpdated,
   onAuthExpired,
   onBackHome,
 }) {
@@ -114,6 +115,7 @@ export default function BusinessRegisterPage({
         accessToken
       );
       setCreatedBusiness(created);
+      if (onBusinessUpdated) onBusinessUpdated();
     } catch (err) {
       if (err.status === 401) {
         onAuthExpired();
@@ -165,6 +167,7 @@ export default function BusinessRegisterPage({
     try {
       const updated = await submitBusinessForReview(createdBusiness.id, accessToken);
       setCreatedBusiness(updated);
+      if (onBusinessUpdated) onBusinessUpdated();
     } catch (err) {
       if (err.status === 401) {
         onAuthExpired();

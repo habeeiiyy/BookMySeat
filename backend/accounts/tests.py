@@ -439,3 +439,113 @@ class TokenRefreshAndLogoutAPITests(APITestCase):
         )
         second_res = self.client.post(self.logout_url, {'refresh': refresh}, format='json')
         self.assertEqual(second_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class ChangePasswordAPITests(APITestCase):
+    def setUp(self):
+        self.login_url = reverse('auth-login')
+        self.change_password_url = reverse('auth-change-password')
+        self.user = User.objects.create_user(
+            username='pwduser',
+            email='pwduser@example.com',
+            first_name='Nadia',
+            last_name='Khan',
+            password='OldPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+
+    def _authenticate(self):
+        login_res = self.client.post(
+            self.login_url,
+            {'username': 'pwduser', 'password': 'OldPassword!2026'},
+            format='json',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
+
+    def test_successful_password_change(self):
+        self._authenticate()
+        response = self.client.post(
+            self.change_password_url,
+            {
+                'current_password': 'OldPassword!2026',
+                'new_password': 'NewStrongPassword!2027',
+                'confirm_new_password': 'NewStrongPassword!2027',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertNotIn('password', response.data)
+
+        # Old password must fail and new password must succeed
+        self.client.credentials()
+        old_login = self.client.post(
+            self.login_url,
+            {'username': 'pwduser', 'password': 'OldPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(old_login.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        new_login = self.client.post(
+            self.login_url,
+            {'username': 'pwduser', 'password': 'NewStrongPassword!2027'},
+            format='json',
+        )
+        self.assertEqual(new_login.status_code, status.HTTP_200_OK)
+
+    def test_incorrect_current_password_rejected(self):
+        self._authenticate()
+        response = self.client.post(
+            self.change_password_url,
+            {
+                'current_password': 'WrongPassword!2026',
+                'new_password': 'NewStrongPassword!2027',
+                'confirm_new_password': 'NewStrongPassword!2027',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('current_password', response.data)
+
+    def test_mismatched_new_passwords_rejected(self):
+        self._authenticate()
+        response = self.client.post(
+            self.change_password_url,
+            {
+                'current_password': 'OldPassword!2026',
+                'new_password': 'NewStrongPassword!2027',
+                'confirm_new_password': 'DifferentPassword!2027',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('confirm_new_password', response.data)
+
+    def test_weak_new_password_rejected(self):
+        self._authenticate()
+        response = self.client.post(
+            self.change_password_url,
+            {
+                'current_password': 'OldPassword!2026',
+                'new_password': '123',
+                'confirm_new_password': '123',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('new_password', response.data)
+
+    def test_unauthenticated_change_password_returns_401(self):
+        response = self.client.post(
+            self.change_password_url,
+            {
+                'current_password': 'OldPassword!2026',
+                'new_password': 'NewStrongPassword!2027',
+                'confirm_new_password': 'NewStrongPassword!2027',
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
