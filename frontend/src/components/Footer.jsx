@@ -1,19 +1,13 @@
-export default function Footer({ onNavigate, onActionNotice }) {
+import { Link } from 'react-router-dom';
+
+export default function Footer({ onExploreClick, onActionNotice }) {
   return (
-    <footer className="border-t border-[#E6E8F0] bg-[#25254B] text-[#FFFFFF]">
-      <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
+    <footer className="border-t border-surface-border bg-primary-dark text-white">
+      <div className="bms-container py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.5fr_1fr_1fr]">
-          {/* Brand */}
           <div>
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate('home');
-              }}
-              className="inline-flex items-center gap-2.5 focus:outline-none"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#655CD0] text-white">
+            <Link to="/" className="inline-flex items-center gap-2.5 no-underline">
+              <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-brand-purple text-white">
                 <svg
                   width="20"
                   height="20"
@@ -32,60 +26,54 @@ export default function Footer({ onNavigate, onActionNotice }) {
                   <path d="m9.5 15.5 2 2 3.5-4" />
                 </svg>
               </span>
-              <span className="text-[18px] font-bold tracking-[-0.3px] text-[#FFFFFF]">
+              <span className="text-[18px] font-bold tracking-[-0.3px] text-white">
                 BookMySeat
               </span>
-            </a>
-            <p className="mt-3 max-w-[340px] text-[13px] leading-[20px] text-[#A99CF5]">
+            </Link>
+            <p className="mt-3 max-w-[340px] text-[13px] leading-[20px] text-accent-lavender">
               A multi-business appointment booking platform helping customers discover local
               studios, explore services, and book time slots with ease.
             </p>
           </div>
 
-          {/* Platform Links */}
           <div>
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.4px] text-[#A99CF5]">
+            <h3 className="text-[12px] font-semibold uppercase tracking-[0.4px] text-accent-lavender">
               Platform
             </h3>
             <ul className="mt-3 space-y-2.5 text-[14px]">
               <li>
-                <a
-                  href="#home"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate('home');
-                  }}
-                  className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120"
+                <Link
+                  to="/"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120"
                 >
                   Home
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#explore"
+                <Link
+                  to="/#explore"
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigate('explore');
+                    onExploreClick();
                   }}
-                  className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120"
                 >
                   Explore
-                </a>
+                </Link>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onActionNotice('Login')}
-                  className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120 cursor-pointer"
+                <Link
+                  to="/login"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120"
                 >
                   Login
-                </button>
+                </Link>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={() => onActionNotice('Contact')}
-                  className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120 cursor-pointer"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120 cursor-pointer"
                 >
                   Contact
                 </button>
@@ -93,9 +81,8 @@ export default function Footer({ onNavigate, onActionNotice }) {
             </ul>
           </div>
 
-          {/* Legal Links */}
           <div>
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.4px] text-[#A99CF5]">
+            <h3 className="text-[12px] font-semibold uppercase tracking-[0.4px] text-accent-lavender">
               Legal
             </h3>
             <ul className="mt-3 space-y-2.5 text-[14px]">
@@ -103,7 +90,7 @@ export default function Footer({ onNavigate, onActionNotice }) {
                 <button
                   type="button"
                   onClick={() => onActionNotice('Privacy Policy')}
-                  className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120 cursor-pointer"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120 cursor-pointer"
                 >
                   Privacy Policy
                 </button>
@@ -112,7 +99,7 @@ export default function Footer({ onNavigate, onActionNotice }) {
                 <button
                   type="button"
                   onClick={() => onActionNotice('Terms and Conditions')}
-                  className="text-[#FFFFFF] hover:text-[#A99CF5] transition-colors duration-120 cursor-pointer"
+                  className="text-white hover:text-accent-lavender transition-colors duration-120 cursor-pointer"
                 >
                   Terms and Conditions
                 </button>
@@ -121,7 +108,7 @@ export default function Footer({ onNavigate, onActionNotice }) {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-[#FFFFFF]/12 pt-6 text-[12px] text-[#A99CF5] sm:flex-row sm:items-center">
+        <div className="mt-10 border-t border-white/12 pt-6 text-[12px] text-accent-lavender">
           <p className="tabular-nums">© 2026 BookMySeat. All rights reserved.</p>
         </div>
       </div>

@@ -1,153 +1,370 @@
-import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Calendar, CheckCircle2, Clock, Compass, Home, LogOut, Shield, Store, User } from 'lucide-react';
 
-export default function Navbar({ onNavigate, onActionNotice }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+export default function Navbar({
+  currentUser,
+  businessStatus,
+  onExploreClick,
+  onLogoutClick,
+}) {
+  const navigate = useNavigate();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelRef = useRef(null);
 
-  const handleLinkClick = (sectionId) => {
-    setMobileOpen(false);
-    onNavigate(sectionId);
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (panelRef.current && !panelRef.current.contains(event.target)) {
+        setPanelOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setPanelOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const isAdmin = currentUser?.role === 'admin';
+
+  const displayName = currentUser
+    ? currentUser.full_name || currentUser.email
+    : '';
+
+  const state = businessStatus?.state || 'none';
+  const business = businessStatus?.business || null;
+
+  const BUSINESS_BUTTON_LABELS = {
+    draft: 'Business in Draft',
+    pending: 'Pending Approval',
+    approved: 'My Business',
+    none: 'Start a Business',
   };
 
-  return (
-    <header className="sticky top-0 z-40 h-[66px] bg-[#FFFFFF] border-b border-[#E6E8F0] shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
-      <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-4 sm:px-6">
-        {/* Left: Logo & Brand */}
-        <a
-          href="#home"
-          onClick={(e) => {
-            e.preventDefault();
-            handleLinkClick('home');
-          }}
-          className="flex items-center gap-2.5 group focus:outline-none"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#25254B] text-white transition-colors duration-120 group-hover:bg-[#655CD0]">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="4" width="18" height="17" rx="3" />
-              <path d="M8 2v4" />
-              <path d="M16 2v4" />
-              <path d="M3 10h18" />
-              <path d="m9.5 15.5 2 2 3.5-4" />
-            </svg>
-          </span>
-          <span className="text-[18px] font-bold tracking-[-0.3px] text-[#202033]">
-            BookMy<span className="text-[#655CD0]">Seat</span>
-          </span>
-        </a>
-
-        {/* Center: Primary Navigation */}
-        <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
-          <a
-            href="#home"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkClick('home');
-            }}
-            className="text-[14px] font-semibold text-[#202033] hover:text-[#655CD0] transition-colors duration-120"
-          >
-            Home
-          </a>
-          <a
-            href="#explore"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkClick('explore');
-            }}
-            className="text-[14px] font-semibold text-[#6E6E82] hover:text-[#655CD0] transition-colors duration-120"
-          >
-            Explore
-          </a>
-        </nav>
-
-        {/* Right: Auth / Business CTA */}
-        <div className="hidden md:flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onActionNotice('Login')}
-            className="rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#202033] transition-colors duration-120 hover:border-[#655CD0] hover:text-[#655CD0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            onClick={() => onActionNotice('Create Your Business')}
-            className="rounded-[8px] bg-[#655CD0] px-4 py-2 text-[14px] font-semibold text-[#FFFFFF] transition-colors duration-120 hover:bg-[#554BC2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#655CD0] cursor-pointer"
-          >
-            Create Your Business
-          </button>
-        </div>
-
-        {/* Mobile Hamburger */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] text-[#202033] hover:border-[#655CD0] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {/* Mobile Menu Drawer */}
-      {mobileOpen && (
-        <div className="md:hidden border-b border-[#E6E8F0] bg-[#FFFFFF] px-4 py-4 shadow-[0_4px_12px_rgba(32,32,51,0.06)]">
-          <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLinkClick('home');
-              }}
-              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-[#202033] hover:bg-[#EFEDFE] hover:text-[#655CD0] transition-colors duration-120"
-            >
-              Home
-            </a>
-            <a
-              href="#explore"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLinkClick('explore');
-              }}
-              className="rounded-[8px] px-3 py-2.5 text-[14px] font-semibold text-[#6E6E82] hover:bg-[#EFEDFE] hover:text-[#655CD0] transition-colors duration-120"
-            >
-              Explore
-            </a>
-          </nav>
-          <div className="mt-4 flex flex-col gap-2.5 border-t border-[#E6E8F0] pt-4">
+  const renderPanelContent = () => {
+    switch (state) {
+      case 'approved':
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success-bg text-success-text">
+                <CheckCircle2 size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-bold text-text-main">Business Approved</p>
+                <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                  {business?.name
+                    ? `${business.name} is approved and ready to manage.`
+                    : 'Your business is approved and active on BookMySeat.'}
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => {
-                setMobileOpen(false);
-                onActionNotice('Login');
+                setPanelOpen(false);
+                navigate('/owner/dashboard');
               }}
-              className="w-full rounded-[8px] border border-[#E6E8F0] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#202033] hover:border-[#655CD0] hover:text-[#655CD0] transition-colors duration-120 cursor-pointer"
+              className="bms-btn bms-btn--primary w-full"
             >
-              Login
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onActionNotice('Create Your Business');
-              }}
-              className="w-full rounded-[8px] bg-[#655CD0] px-4 py-2.5 text-[14px] font-semibold text-[#FFFFFF] hover:bg-[#554BC2] transition-colors duration-120 cursor-pointer"
-            >
-              Create Your Business
+              Manage Your Business
             </button>
           </div>
+        );
+
+      case 'pending':
+        return (
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warning-bg text-warning-text">
+              <Clock size={16} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-bold text-text-main">Pending Approval</p>
+              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                {business?.name
+                  ? `${business.name} is currently being reviewed by an administrator.`
+                  : 'Your business registration is currently being reviewed by an administrator.'}
+              </p>
+            </div>
+          </div>
+        );
+
+      case 'draft':
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+                <Store size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-bold text-text-main">Business in Draft</p>
+                <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                  {business?.name
+                    ? `${business.name} is saved as a draft. Submit it for admin approval when ready.`
+                    : 'Your business is saved as a draft. Submit it for admin approval when ready.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPanelOpen(false);
+                navigate('/businesses/register');
+              }}
+              className="bms-btn bms-btn--primary w-full"
+            >
+              View Draft & Submit
+            </button>
+          </div>
+        );
+
+      default:
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-soft-purple text-brand-purple">
+                <Store size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-bold text-text-main">Start a Business</p>
+                <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                  Reach local customers, showcase your services, and manage appointments on
+                  BookMySeat.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPanelOpen(false);
+                navigate('/businesses/register');
+              }}
+              className="bms-btn bms-btn--primary w-full"
+            >
+              Register Your Business
+            </button>
+          </div>
+        );
+    }
+  };
+
+  const renderStartBusinessPanel = () => (
+    <div
+      role="dialog"
+      aria-label="Start a Business"
+      className="absolute right-0 top-full z-50 mt-2 w-[300px] sm:w-[320px] rounded-[12px] border border-surface-border bg-surface p-4 shadow-[0_8px_24px_rgba(32,32,51,0.12)]"
+    >
+      {renderPanelContent()}
+    </div>
+  );
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 h-[60px] md:h-[66px] border-b border-primary-dark md:border-surface-border bg-primary-dark md:bg-surface shadow-[0_1px_3px_rgba(32,32,51,0.04)]">
+        <div className="bms-container flex h-full items-center justify-between">
+          <Link
+            to={isAdmin ? '/admin/users' : '/'}
+            className="group inline-flex items-center gap-2.5 no-underline"
+          >
+            <span className="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-[8px] bg-brand-purple md:bg-primary-dark text-white transition-colors duration-120 group-hover:bg-brand-purple">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="4" width="18" height="17" rx="3" />
+                <path d="M8 2v4" />
+                <path d="M16 2v4" />
+                <path d="M3 10h18" />
+                <path d="m9.5 15.5 2 2 3.5-4" />
+              </svg>
+            </span>
+            <span className="text-[17px] md:text-[18px] font-bold tracking-[-0.3px] text-white md:text-text-main">
+              BookMy<span className="text-accent-lavender md:text-brand-purple">Seat</span>
+            </span>
+          </Link>
+
+          {!isAdmin && (
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `text-[14px] font-semibold transition-colors duration-120 ${
+                    isActive ? 'text-text-main' : 'text-text-secondary hover:text-brand-purple'
+                  }`
+                }
+              >
+                Home
+              </NavLink>
+              {currentUser && (
+                <Link
+                  to="/#explore"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onExploreClick();
+                  }}
+                  className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
+                >
+                  Explore
+                </Link>
+              )}
+            </nav>
+          )}
+
+          {/* Right Actions */}
+          <div className="relative flex items-center gap-2 md:gap-3" ref={panelRef}>
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={() => setPanelOpen((open) => !open)}
+                aria-expanded={panelOpen}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 md:border-surface-border bg-phone-bezel md:bg-surface px-3 py-1.5 md:py-2 text-[12px] md:text-[13px] font-semibold text-white md:text-text-main hover:border-brand-purple md:hover:text-brand-purple transition-colors duration-120 cursor-pointer"
+              >
+                <Store size={15} className="text-accent-lavender md:text-brand-purple" aria-hidden="true" />
+                <span>{BUSINESS_BUTTON_LABELS[state] || 'Start a Business'}</span>
+              </button>
+            )}
+
+            <div className="hidden md:flex items-center gap-3">
+              {isAdmin ? (
+                <>
+                  <Link to="/admin/users" className="bms-btn bms-btn--secondary">
+                    <Shield size={15} className="text-brand-purple" aria-hidden="true" />
+                    <span>Admin Panel</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onLogoutClick}
+                    className="bms-btn bms-btn--danger-outline"
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : currentUser ? (
+                <>
+                  <Link
+                    to="/profile"
+                    className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-app-bg px-3 py-1.5 text-[13px] font-semibold text-text-main hover:border-brand-purple transition-colors duration-120"
+                  >
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+                      <User size={14} aria-hidden="true" />
+                    </span>
+                    <span>{displayName}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onLogoutClick}
+                    className="bms-btn bms-btn--danger-outline"
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : (
+                <Link to="/login" className="bms-btn bms-btn--primary">
+                  Login
+                </Link>
+              )}
+            </div>
+
+            {!isAdmin && panelOpen && renderStartBusinessPanel()}
+          </div>
         </div>
+      </header>
+
+      {/* Mobile Bottom Navigation (logged-in users only) */}
+      {currentUser && (
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 flex h-[64px] items-center justify-around border-t border-surface-border bg-surface md:hidden"
+        >
+          {isAdmin ? (
+          <>
+            <NavLink
+              to="/admin/users"
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                  isActive ? 'text-brand-purple' : 'text-text-secondary'
+                }`
+              }
+            >
+              <Shield size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Admin Panel</span>
+            </NavLink>
+            <button
+              type="button"
+              onClick={onLogoutClick}
+              className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-error-text cursor-pointer"
+            >
+              <LogOut size={20} strokeWidth={2} aria-hidden="true" />
+              <span>Logout</span>
+            </button>
+          </>
+          ) : (
+            <>
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                    isActive ? 'text-brand-purple' : 'text-text-secondary'
+                  }`
+                }
+              >
+                <Home size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Home</span>
+              </NavLink>
+
+              <Link
+                to="/#explore"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onExploreClick();
+                }}
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:text-brand-purple"
+              >
+                <Compass size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Explore</span>
+              </Link>
+
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                title="Bookings coming soon"
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary/50 cursor-not-allowed"
+              >
+                <Calendar size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Bookings</span>
+              </button>
+
+              <NavLink
+                to="/profile"
+                className={({ isActive }) =>
+                  `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                    isActive ? 'text-brand-purple' : 'text-text-secondary'
+                  }`
+                }
+              >
+                <User size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Profile</span>
+              </NavLink>
+            </>
+          )}
+        </nav>
       )}
-    </header>
+    </>
   );
 }
