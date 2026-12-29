@@ -14,7 +14,7 @@ import ForgotPasswordPage from './components/ForgotPasswordPage';
 import ResetPasswordPage from './components/ResetPasswordPage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
 import OwnerDashboardPage from './components/OwnerDashboardPage';
-import AdminUsersPage from './components/AdminUsersPage';
+import AdminConsolePage from './components/AdminConsolePage';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleGuard from './components/RoleGuard';
 import { fetchMyBusinessStatus, fetchPublicBusinesses } from './api/businesses';
@@ -168,16 +168,22 @@ export default function App() {
   const handleLoginSuccess = async ({ access, refresh, user }) => {
     setTokens(access, refresh);
 
+    let resolvedUser = user || null;
     try {
       const profile = await fetchCurrentUser(access);
+      resolvedUser = profile;
       setCurrentUser(profile);
     } catch {
-      setCurrentUser(user || null);
+      setCurrentUser(resolvedUser);
     }
 
     setLoginSuccessMessage('');
     await loadBusinessStatus(access);
-    navigate(intendedDestination, { replace: true });
+    const target =
+      resolvedUser?.role === 'admin' && intendedDestination === '/'
+        ? '/admin/users'
+        : intendedDestination;
+    navigate(target, { replace: true });
     showNotice('Signed in successfully.');
   };
 
@@ -240,18 +246,27 @@ export default function App() {
     </>
   );
 
+  const isAdminUser = currentUser?.role === 'admin';
+
   return (
     <div className="min-h-screen flex flex-col bg-app-bg text-text-main">
-      <Navbar
-        currentUser={currentUser}
-        businessStatus={businessStatus}
-        onExploreClick={() => scrollToSection('explore')}
-        onLogoutClick={handleLogout}
-      />
+      {!isAdminUser && (
+        <Navbar
+          currentUser={currentUser}
+          businessStatus={businessStatus}
+          onExploreClick={() => scrollToSection('explore')}
+          onLogoutClick={handleLogout}
+        />
+      )}
 
-      <main className={`flex-1 ${currentUser ? 'pb-20 md:pb-0' : ''}`}>
+      <main className={`flex-1 ${currentUser && !isAdminUser ? 'pb-20 md:pb-0' : ''}`}>
         <Routes>
-          <Route path="/" element={homepageElement} />
+          <Route
+            path="/"
+            element={
+              isAdminUser ? <Navigate to="/admin/users" replace /> : homepageElement
+            }
+          />
           <Route
             path="/login"
             element={
@@ -335,6 +350,9 @@ export default function App() {
                 >
                   <BusinessRegisterPage
                     accessToken={getAccessToken()}
+                    existingDraft={
+                      businessStatus?.state === 'draft' ? businessStatus.business : null
+                    }
                     onBusinessUpdated={() => loadBusinessStatus(getAccessToken())}
                     onAuthExpired={handleAuthExpired}
                     onBackHome={() => navigate('/')}
@@ -365,8 +383,10 @@ export default function App() {
                   onLoginClick={() => navigate('/login')}
                   onBackHome={() => navigate('/')}
                 >
-                  <AdminUsersPage
+                  <AdminConsolePage
                     currentUser={currentUser}
+                    customerOverviewElement={homepageElement}
+                    onLogoutClick={handleLogout}
                     onAuthExpired={handleAuthExpired}
                   />
                 </RoleGuard>

@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { fetchAdminUsers, setAdminUserBlocked } from '../api/admin';
 
-export default function AdminUsersPage({ currentUser, onAuthExpired }) {
+export default function AdminUsersPage({
+  currentUser,
+  onAuthExpired,
+  embedded = false,
+}) {
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -112,9 +116,9 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
     });
   };
 
-  return (
-    <section className="py-8 sm:py-10">
-      <div className="bms-container">
+  const content = (
+    <>
+      {!embedded && (
         <Link
           to="/"
           className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
@@ -122,20 +126,31 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Back to Home</span>
         </Link>
+      )}
 
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          {!embedded && (
             <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-primary-dark text-white">
               <Shield size={20} aria-hidden="true" />
             </span>
-            <div>
-              <h1 className="bms-page-title">Admin Panel — Users</h1>
-              <p className="bms-page-subtitle tabular-nums">
-                {totalCount} registered {totalCount === 1 ? 'user' : 'users'}
-              </p>
-            </div>
+          )}
+          <div>
+            <h2
+              className={
+                embedded
+                  ? 'text-[18px] leading-[24px] font-bold text-text-main'
+                  : 'bms-page-title'
+              }
+            >
+              {embedded ? 'Registered Users' : 'Admin Panel — Users'}
+            </h2>
+            <p className="bms-page-subtitle tabular-nums">
+              {totalCount} registered {totalCount === 1 ? 'user' : 'users'}
+            </p>
           </div>
+        </div>
 
           {/* Backend Search */}
           <form
@@ -314,7 +329,6 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
             </div>
           )}
         </div>
-      </div>
 
       {/* Block / Unblock Confirmation Dialog */}
       {confirmTarget && (
@@ -362,6 +376,16 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <section className="py-8 sm:py-10">
+      <div className="bms-container">{content}</div>
     </section>
   );
 }

@@ -578,3 +578,105 @@ class OwnerStatusAndDashboardAPITests(APITestCase):
         self.assertEqual(dash_res.status_code, status.HTTP_200_OK)
         self.assertEqual(dash_res.data['name'], 'Entry Studio')
         self.assertEqual(dash_res.data['status'], Business.Status.APPROVED)
+
+
+class AdminBusinessModerationAndCategoryTests(APITestCase):
+    def setUp(self):
+        self.biz_list_url = reverse('admin-business-list')
+        self.cat_list_url = reverse('admin-category-list')
+        self.admin = User.objects.create_superuser(
+            email='mod_admin@example.com',
+            full_name='Mod Admin',
+            password='StrongPassword!2026',
+        )
+        self.customer = User.objects.create_user(
+            email='mod_customer@example.com',
+            full_name='Mod Customer',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.active_cat = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.pending_cat = BusinessCategory.objects.create(
+            name='Head Spa & Hydrotherapy',
+            is_active=False,
+            approved_by=None,
+        )
+        self.pending_biz = Business.objects.create(
+            owner=self.customer,
+            category=self.active_cat,
+            name='Saffron Studio',
+            description='Hair & beauty.',
+            address='120 Main St',
+            city='Kochi',
+            status=Business.Status.PENDING,
+            is_active=True,
+        )
+
+    def _authenticate(self, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def test_non_admin_cannot_access_admin_moderation_or_categories(self):
+        self._authenticate(self.customer)
+        self.assertEqual(self.client.get(self.biz_list_url).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.client.post(
+                reverse('admin-business-approve', kwargs={'pk': self.pending_biz.id})
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(self.client.get(self.cat_list_url).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_can_list_and_approve_pending_business(self):
+        self._authenticate(self.admin)
+        list_res = self.client.get(self.biz_list_url, {'status': 'pending'})
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_res.data), 1)
+        self.assertEqual(list_res.data[0]['name'], 'Saffron Studio')
+
+        approve_res = self.client.post(
+            reverse('admin-business-approve', kwargs={'pk': self.pending_biz.id})
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(approve_res.data['status'], Business.Status.APPROVED)
+        self.pending_biz.refresh_from_db()
+        self.assertEqual(self.pending_biz.status, Business.Status.APPROVED)
+
+    def test_admin_reject_requires_reason_and_updates_status(self):
+        self._authenticate(self.admin)
+        reject_url = reverse('admin-business-reject', kwargs={'pk': self.pending_biz.id})
+
+        bad_res = self.client.post(reject_url, {'rejection_reason': '   '}, format='json')
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        ok_res = self.client.post(
+            reject_url,
+            {'rejection_reason': 'Incomplete address details.'},
+            format='json',
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_res.data['status'], Business.Status.REJECTED)
+        self.assertEqual(ok_res.data['rejection_reason'], 'Incomplete address details.')
+
+    def test_admin_can_approve_and_reject_custom_category_requests(self):
+        self._authenticate(self.admin)
+        list_res = self.client.get(self.cat_list_url, {'status': 'pending'})
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_res.data), 1)
+        self.assertEqual(list_res.data[0]['name'], 'Head Spa & Hydrotherapy')
+
+        approve_res = self.client.post(
+            reverse('admin-category-approve', kwargs={'pk': self.pending_cat.id})
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.pending_cat.refresh_from_db()
+        self.assertTrue(self.pending_cat.is_active)
+        self.assertEqual(self.pending_cat.approved_by, self.admin)
+        self.assertIsNotNone(self.pending_cat.approved_at)
+
+        another_cat = BusinessCategory.objects.create(name='Pet Grooming Spa', is_active=False)
+        reject_res = self.client.post(
+            reverse('admin-category-reject', kwargs={'pk': another_cat.id})
+        )
+        self.assertEqual(reject_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(BusinessCategory.objects.filter(pk=another_cat.id).exists())

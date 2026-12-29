@@ -8,6 +8,7 @@ import {
 
 export default function BusinessRegisterPage({
   accessToken,
+  existingDraft = null,
   onBusinessUpdated,
   onAuthExpired,
   onBackHome,
@@ -24,9 +25,15 @@ export default function BusinessRegisterPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
-  const [createdBusiness, setCreatedBusiness] = useState(null);
+  const [createdBusiness, setCreatedBusiness] = useState(existingDraft);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [submitReviewError, setSubmitReviewError] = useState('');
+
+  useEffect(() => {
+    if (existingDraft && !createdBusiness) {
+      setCreatedBusiness(existingDraft);
+    }
+  }, [existingDraft, createdBusiness]);
 
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
