@@ -165,6 +165,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Profile image must be 2 MB or smaller.')
         return value
 
+    def update(self, instance, validated_data):
+        if 'profile_image' in validated_data and instance.profile_image:
+            instance.profile_image.delete(save=False)
+        return super().update(instance, validated_data)
+
 
 class ChangePasswordSerializer(serializers.Serializer):
     current_password = serializers.CharField(

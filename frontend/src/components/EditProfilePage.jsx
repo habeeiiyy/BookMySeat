@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Camera, Mail, MapPin, User } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Camera, Mail, MapPin, Trash2, User } from 'lucide-react';
 import { updateCurrentUser } from '../api/auth';
 import FieldError from './FieldError';
 
@@ -17,6 +17,7 @@ export default function EditProfilePage({
   });
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(user.profile_image || '');
+  const [removeImage, setRemoveImage] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -41,6 +42,15 @@ export default function EditProfilePage({
     if (!file) return;
     setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
+    setRemoveImage(false);
+    setFieldErrors((prev) => ({ ...prev, profile_image: undefined }));
+    setGeneralError('');
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview('');
+    setRemoveImage(true);
     setFieldErrors((prev) => ({ ...prev, profile_image: undefined }));
     setGeneralError('');
   };
@@ -76,6 +86,7 @@ export default function EditProfilePage({
         payload = {
           full_name: form.full_name.trim(),
           address: form.address.trim(),
+          ...(removeImage ? { profile_image: null } : {}),
         };
       }
 
@@ -157,6 +168,16 @@ export default function EditProfilePage({
                   <p className="mt-1 text-[12px] text-text-secondary">
                     JPG, PNG, or WEBP up to 2 MB.
                   </p>
+                  {imagePreview && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-[8px] border border-error-text/30 bg-error-bg px-2.5 py-1 text-[12px] font-semibold text-error-text hover:bg-error-text hover:text-white transition-colors duration-120 cursor-pointer"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>Delete Image</span>
+                    </button>
+                  )}
                 </div>
               </div>
               <FieldError messages={fieldErrors.profile_image} />
