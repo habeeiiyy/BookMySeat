@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { resetPassword } from '../api/auth';
+import FieldError from './FieldError';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -73,21 +74,6 @@ export default function ResetPasswordPage() {
     }
   };
 
-  const renderFieldError = (field) => {
-    const messages = fieldErrors[field];
-    if (!messages) return null;
-    const list = Array.isArray(messages) ? messages : [messages];
-    return (
-      <div>
-        {list.map((msg, idx) => (
-          <p key={idx} className="bms-field-error">
-            {msg}
-          </p>
-        ))}
-      </div>
-    );
-  };
-
   return (
     <section className="py-11 sm:py-14">
       <div className="mx-auto max-w-[440px] px-4 sm:px-6">
@@ -143,7 +129,7 @@ export default function ResetPasswordPage() {
                     {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                {renderFieldError('new_password')}
+                <FieldError messages={fieldErrors.new_password} />
               </div>
 
               <div>
@@ -171,7 +157,7 @@ export default function ResetPasswordPage() {
                     {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                {renderFieldError('confirm_new_password')}
+                <FieldError messages={fieldErrors.confirm_new_password} />
               </div>
 
               <button

@@ -38,104 +38,127 @@ export default function Navbar({
   const state = businessStatus?.state || 'none';
   const business = businessStatus?.business || null;
 
+  const BUSINESS_BUTTON_LABELS = {
+    draft: 'Business in Draft',
+    pending: 'Pending Approval',
+    approved: 'My Business',
+    none: 'Start a Business',
+  };
+
+  const renderPanelContent = () => {
+    switch (state) {
+      case 'approved':
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success-bg text-success-text">
+                <CheckCircle2 size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-bold text-text-main">Business Approved</p>
+                <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                  {business?.name
+                    ? `${business.name} is approved and ready to manage.`
+                    : 'Your business is approved and active on BookMySeat.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPanelOpen(false);
+                navigate('/owner/dashboard');
+              }}
+              className="bms-btn bms-btn--primary w-full"
+            >
+              Manage Your Business
+            </button>
+          </div>
+        );
+
+      case 'pending':
+        return (
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warning-bg text-warning-text">
+              <Clock size={16} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-bold text-text-main">Pending Approval</p>
+              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                {business?.name
+                  ? `${business.name} is currently being reviewed by an administrator.`
+                  : 'Your business registration is currently being reviewed by an administrator.'}
+              </p>
+            </div>
+          </div>
+        );
+
+      case 'draft':
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+                <Store size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-bold text-text-main">Business in Draft</p>
+                <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                  {business?.name
+                    ? `${business.name} is saved as a draft. Submit it for admin approval when ready.`
+                    : 'Your business is saved as a draft. Submit it for admin approval when ready.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPanelOpen(false);
+                navigate('/businesses/register');
+              }}
+              className="bms-btn bms-btn--primary w-full"
+            >
+              View Draft & Submit
+            </button>
+          </div>
+        );
+
+      default:
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-soft-purple text-brand-purple">
+                <Store size={16} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-bold text-text-main">Start a Business</p>
+                <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
+                  Reach local customers, showcase your services, and manage appointments on
+                  BookMySeat.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPanelOpen(false);
+                navigate('/businesses/register');
+              }}
+              className="bms-btn bms-btn--primary w-full"
+            >
+              Register Your Business
+            </button>
+          </div>
+        );
+    }
+  };
+
   const renderStartBusinessPanel = () => (
     <div
       role="dialog"
       aria-label="Start a Business"
       className="absolute right-0 top-full z-50 mt-2 w-[300px] sm:w-[320px] rounded-[12px] border border-surface-border bg-surface p-4 shadow-[0_8px_24px_rgba(32,32,51,0.12)]"
     >
-      {state === 'approved' ? (
-        <div className="space-y-3">
-          <div className="flex items-start gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success-bg text-success-text">
-              <CheckCircle2 size={16} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-[14px] font-bold text-text-main">Business Approved</p>
-              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
-                {business?.name
-                  ? `${business.name} is approved and ready to manage.`
-                  : 'Your business is approved and active on BookMySeat.'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPanelOpen(false);
-              navigate('/owner/dashboard');
-            }}
-            className="bms-btn bms-btn--primary w-full"
-          >
-            Manage Your Business
-          </button>
-        </div>
-      ) : state === 'pending' ? (
-        <div className="flex items-start gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warning-bg text-warning-text">
-            <Clock size={16} aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-[14px] font-bold text-text-main">Pending Approval</p>
-            <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
-              {business?.name
-                ? `${business.name} is currently being reviewed by an administrator.`
-                : 'Your business registration is currently being reviewed by an administrator.'}
-            </p>
-          </div>
-        </div>
-      ) : state === 'draft' ? (
-        <div className="space-y-3">
-          <div className="flex items-start gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
-              <Store size={16} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-[14px] font-bold text-text-main">Business in Draft</p>
-              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
-                {business?.name
-                  ? `${business.name} is saved as a draft. Submit it for admin approval when ready.`
-                  : 'Your business is saved as a draft. Submit it for admin approval when ready.'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPanelOpen(false);
-              navigate('/businesses/register');
-            }}
-            className="bms-btn bms-btn--primary w-full"
-          >
-            View Draft & Submit
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <div className="flex items-start gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-soft-purple text-brand-purple">
-              <Store size={16} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-[14px] font-bold text-text-main">Start a Business</p>
-              <p className="mt-0.5 text-[12px] leading-[17px] text-text-secondary">
-                Reach local customers, showcase your services, and manage appointments on
-                BookMySeat.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPanelOpen(false);
-              navigate('/businesses/register');
-            }}
-            className="bms-btn bms-btn--primary w-full"
-          >
-            Register Your Business
-          </button>
-        </div>
-      )}
+      {renderPanelContent()}
     </div>
   );
 
@@ -209,15 +232,7 @@ export default function Navbar({
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/20 md:border-surface-border bg-phone-bezel md:bg-surface px-3 py-1.5 md:py-2 text-[12px] md:text-[13px] font-semibold text-white md:text-text-main hover:border-brand-purple md:hover:text-brand-purple transition-colors duration-120 cursor-pointer"
               >
                 <Store size={15} className="text-accent-lavender md:text-brand-purple" aria-hidden="true" />
-                <span>
-                  {state === 'draft'
-                    ? 'Business in Draft'
-                    : state === 'pending'
-                      ? 'Pending Approval'
-                      : state === 'approved'
-                        ? 'My Business'
-                        : 'Start a Business'}
-                </span>
+                <span>{BUSINESS_BUTTON_LABELS[state] || 'Start a Business'}</span>
               </button>
             )}
 

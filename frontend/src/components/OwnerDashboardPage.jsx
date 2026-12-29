@@ -10,19 +10,19 @@ export default function OwnerDashboardPage({ accessToken, onAuthExpired }) {
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setIsLoading(true);
     setErrorStatus(null);
     setErrorMessage('');
 
-    fetchOwnerDashboard(accessToken)
+    fetchOwnerDashboard(accessToken, { signal: controller.signal })
       .then((data) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setBusiness(data);
         setIsLoading(false);
       })
       .catch((err) => {
-        if (!active) return;
+        if (controller.signal.aborted || err.name === 'AbortError') return;
         if (err.status === 401) {
           onAuthExpired();
           return;
@@ -32,9 +32,7 @@ export default function OwnerDashboardPage({ accessToken, onAuthExpired }) {
         setIsLoading(false);
       });
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [accessToken, onAuthExpired]);
 
   if (isLoading) {

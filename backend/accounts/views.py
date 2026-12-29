@@ -136,8 +136,8 @@ class VerifyEmailChangeView(APIView):
         serializer = VerifyEmailChangeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user = serializer.verified_user
-        user.email = serializer.new_email
+        user = serializer.validated_data['user']
+        user.email = serializer.validated_data['new_email']
         user.save(update_fields=['email'])
 
         return Response(

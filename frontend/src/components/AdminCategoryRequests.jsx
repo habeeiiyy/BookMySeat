@@ -15,32 +15,27 @@ export default function AdminCategoryRequests({ onAuthExpired }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
 
     setIsLoading(true);
     setErrorMessage('');
 
     fetchAdminCategories({ status: 'pending', signal: controller.signal })
       .then((list) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setCategories(list);
+        setIsLoading(false);
       })
       .catch((err) => {
-        if (!active || err.name === 'AbortError') return;
+        if (controller.signal.aborted || err.name === 'AbortError') return;
         if (err.status === 401) {
           onAuthExpired();
           return;
         }
         setErrorMessage(err.message || 'Unable to load category requests.');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
+        setIsLoading(false);
       });
 
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [onAuthExpired]);
 
   const handleAction = async (category, shouldApprove) => {

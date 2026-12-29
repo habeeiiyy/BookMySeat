@@ -34,21 +34,20 @@ export default function AdminUsersPage({
 
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
 
     setIsLoading(true);
     setErrorMessage('');
 
     fetchAdminUsers({ search: activeSearch, page, signal: controller.signal })
       .then((data) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setUsers(Array.isArray(data?.results) ? data.results : []);
         setTotalCount(data?.count ?? 0);
         setTotalPages(Math.max(1, data?.total_pages ?? 1));
         setIsLoading(false);
       })
       .catch((err) => {
-        if (!active || err.name === 'AbortError') return;
+        if (controller.signal.aborted || err.name === 'AbortError') return;
         if (err.status === 401) {
           onAuthExpired();
           return;
@@ -58,10 +57,7 @@ export default function AdminUsersPage({
         setIsLoading(false);
       });
 
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [activeSearch, page, onAuthExpired]);
 
   const handleSearchSubmit = (e) => {

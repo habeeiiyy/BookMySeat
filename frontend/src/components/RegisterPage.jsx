@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, AlertCircle } from 'lucide-react';
 import { registerUser } from '../api/auth';
+import FieldError from './FieldError';
 
 export default function RegisterPage({ onSuccess }) {
   const [form, setForm] = useState({
@@ -49,21 +50,6 @@ export default function RegisterPage({ onSuccess }) {
     }
   };
 
-  const renderFieldError = (field) => {
-    const messages = fieldErrors[field];
-    if (!messages) return null;
-    const list = Array.isArray(messages) ? messages : [messages];
-    return (
-      <div>
-        {list.map((msg, idx) => (
-          <p key={idx} className="bms-field-error">
-            {msg}
-          </p>
-        ))}
-      </div>
-    );
-  };
-
   return (
     <section className="py-11 sm:py-14">
       <div className="mx-auto max-w-[480px] px-4 sm:px-6">
@@ -106,7 +92,7 @@ export default function RegisterPage({ onSuccess }) {
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('full_name')}
+              <FieldError messages={fieldErrors.full_name} />
             </div>
 
             <div>
@@ -126,7 +112,7 @@ export default function RegisterPage({ onSuccess }) {
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('email')}
+              <FieldError messages={fieldErrors.email} />
             </div>
 
             <div>
@@ -154,7 +140,7 @@ export default function RegisterPage({ onSuccess }) {
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              {renderFieldError('password')}
+              <FieldError messages={fieldErrors.password} />
             </div>
 
             <div>
@@ -182,7 +168,7 @@ export default function RegisterPage({ onSuccess }) {
                   {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              {renderFieldError('confirm_password')}
+              <FieldError messages={fieldErrors.confirm_password} />
             </div>
 
             <button type="submit" disabled={isSubmitting} className="bms-btn bms-btn--primary w-full">

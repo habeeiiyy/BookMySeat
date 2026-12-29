@@ -245,17 +245,18 @@ class RequestEmailChangeSerializer(serializers.Serializer):
 class VerifyEmailChangeSerializer(serializers.Serializer):
     token = serializers.CharField(required=True, allow_blank=False)
 
-    def validate_token(self, value):
+    def validate(self, attrs):
+        token = attrs['token'].strip()
         try:
             payload = signing.loads(
-                value.strip(),
+                token,
                 salt=EMAIL_CHANGE_SALT,
                 max_age=EMAIL_CHANGE_MAX_AGE_SECONDS,
             )
         except signing.SignatureExpired:
-            raise serializers.ValidationError('Verification link has expired.')
+            raise serializers.ValidationError({'token': 'Verification link has expired.'})
         except signing.BadSignature:
-            raise serializers.ValidationError('Invalid verification link.')
+            raise serializers.ValidationError({'token': 'Invalid verification link.'})
 
         user_id = payload.get('user_id')
         old_email = (payload.get('old_email') or '').strip().lower()
@@ -264,15 +265,17 @@ class VerifyEmailChangeSerializer(serializers.Serializer):
         user = User.objects.filter(pk=user_id, is_active=True).first()
         if user is None or user.email.lower() != old_email:
             raise serializers.ValidationError(
-                'This verification link has already been used or is no longer valid.'
+                {'token': 'This verification link has already been used or is no longer valid.'}
             )
 
         if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
-            raise serializers.ValidationError('A user with this email already exists.')
+            raise serializers.ValidationError({'token': 'A user with this email already exists.'})
 
-        self.verified_user = user
-        self.new_email = new_email
-        return value
+        return {
+            'token': token,
+            'user': user,
+            'new_email': new_email,
+        }
 
 
 class ForgotPasswordSerializer(serializers.Serializer):

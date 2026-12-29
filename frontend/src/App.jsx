@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import HeroSearch from './components/HeroSearch';
@@ -16,7 +16,6 @@ import BusinessRegisterPage from './components/BusinessRegisterPage';
 import OwnerDashboardPage from './components/OwnerDashboardPage';
 import AdminConsolePage from './components/AdminConsolePage';
 import ProtectedRoute from './components/ProtectedRoute';
-import RoleGuard from './components/RoleGuard';
 import { fetchMyBusinessStatus, fetchPublicBusinesses } from './api/businesses';
 import {
   clearTokens,
@@ -44,6 +43,11 @@ export default function App() {
   const [retryCount, setRetryCount] = useState(0);
   const [notice, setNotice] = useState('');
   const noticeTimerRef = useRef(null);
+  const locationRef = useRef(location);
+
+  useEffect(() => {
+    locationRef.current = location;
+  }, [location]);
 
   useEffect(() => {
     return () => {
@@ -93,7 +97,6 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
 
     setIsLoading(true);
     setApiError(null);
@@ -105,21 +108,18 @@ export default function App() {
       signal: controller.signal,
     })
       .then((results) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setBusinesses(results);
         setIsLoading(false);
       })
       .catch((err) => {
-        if (!active || err.name === 'AbortError') return;
+        if (controller.signal.aborted || err.name === 'AbortError') return;
         setBusinesses([]);
         setApiError(err.message || 'Unable to load businesses.');
         setIsLoading(false);
       });
 
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [query, category, city, retryCount]);
 
   const hasActiveFilters = query.trim() !== '' || category !== 'all' || city.trim() !== '';
@@ -192,18 +192,18 @@ export default function App() {
     navigate('/login');
   };
 
-  const handleAuthExpired = () => {
+  const handleAuthExpired = useCallback(() => {
     clearTokens();
     setCurrentUser(null);
     setBusinessStatus({ state: 'none', business: null });
     navigate('/login', {
       state: {
-        from: location,
+        from: locationRef.current,
         message: 'Your session has expired. Please sign in again.',
       },
       replace: true,
     });
-  };
+  }, [navigate]);
 
   const handleLogout = async () => {
     await logoutUser();
@@ -239,9 +239,6 @@ export default function App() {
         hasActiveFilters={hasActiveFilters}
         onClearFilters={handleClearFilters}
         onRetry={handleRetry}
-        onViewDetails={(biz) =>
-          showNotice(`Viewing details for "${biz.name}" will open the business detail page.`)
-        }
       />
     </>
   );
@@ -340,24 +337,18 @@ export default function App() {
               <ProtectedRoute
                 user={currentUser}
                 isAuthChecking={isAuthChecking}
+                requiredRole="customer"
                 message="Please sign in with a customer account to register your business."
               >
-                <RoleGuard
-                  user={currentUser}
-                  requiredRole="customer"
-                  onLoginClick={() => navigate('/login')}
+                <BusinessRegisterPage
+                  accessToken={getAccessToken()}
+                  existingDraft={
+                    businessStatus?.state === 'draft' ? businessStatus.business : null
+                  }
+                  onBusinessUpdated={() => loadBusinessStatus(getAccessToken())}
+                  onAuthExpired={handleAuthExpired}
                   onBackHome={() => navigate('/')}
-                >
-                  <BusinessRegisterPage
-                    accessToken={getAccessToken()}
-                    existingDraft={
-                      businessStatus?.state === 'draft' ? businessStatus.business : null
-                    }
-                    onBusinessUpdated={() => loadBusinessStatus(getAccessToken())}
-                    onAuthExpired={handleAuthExpired}
-                    onBackHome={() => navigate('/')}
-                  />
-                </RoleGuard>
+                />
               </ProtectedRoute>
             }
           />
@@ -376,20 +367,17 @@ export default function App() {
           <Route
             path="/admin/users"
             element={
-              <ProtectedRoute user={currentUser} isAuthChecking={isAuthChecking}>
-                <RoleGuard
-                  user={currentUser}
-                  requiredRole="admin"
-                  onLoginClick={() => navigate('/login')}
-                  onBackHome={() => navigate('/')}
-                >
-                  <AdminConsolePage
-                    currentUser={currentUser}
-                    customerOverviewElement={homepageElement}
-                    onLogoutClick={handleLogout}
-                    onAuthExpired={handleAuthExpired}
-                  />
-                </RoleGuard>
+              <ProtectedRoute
+                user={currentUser}
+                isAuthChecking={isAuthChecking}
+                requiredRole="admin"
+              >
+                <AdminConsolePage
+                  currentUser={currentUser}
+                  customerOverviewElement={homepageElement}
+                  onLogoutClick={handleLogout}
+                  onAuthExpired={handleAuthExpired}
+                />
               </ProtectedRoute>
             }
           />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { loginUser } from '../api/auth';
+import FieldError from './FieldError';
 
 export default function LoginPage({
   onSuccess,
@@ -36,13 +37,6 @@ export default function LoginPage({
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const renderFieldError = (field) => {
-    const messages = fieldErrors[field];
-    if (!messages) return null;
-    const text = Array.isArray(messages) ? messages[0] : messages;
-    return <p className="bms-field-error">{text}</p>;
   };
 
   return (
@@ -99,7 +93,7 @@ export default function LoginPage({
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('email')}
+              <FieldError messages={fieldErrors.email} />
             </div>
 
             <div>
@@ -132,7 +126,7 @@ export default function LoginPage({
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              {renderFieldError('password')}
+              <FieldError messages={fieldErrors.password} />
             </div>
 
             <button type="submit" disabled={isSubmitting} className="bms-btn bms-btn--primary w-full">

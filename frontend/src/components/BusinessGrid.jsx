@@ -1,4 +1,4 @@
-import { MapPin, ArrowRight, SearchX, Store, AlertCircle, RotateCw } from 'lucide-react';
+import { MapPin, SearchX, Store, AlertCircle, RotateCw } from 'lucide-react';
 import CategoryCoverFallback from './CategoryCoverFallback';
 
 export default function BusinessGrid({
@@ -8,7 +8,6 @@ export default function BusinessGrid({
   hasActiveFilters,
   onClearFilters,
   onRetry,
-  onViewDetails,
 }) {
   return (
     <section id="explore" className="pb-16 pt-2 sm:pt-4" aria-labelledby="businesses-heading">
@@ -18,18 +17,14 @@ export default function BusinessGrid({
             Discover Businesses
           </h2>
 
-          {!apiError && businesses.length > 0 && (
-            <a
-              href="#explore"
-              onClick={(e) => {
-                e.preventDefault();
-                onClearFilters();
-              }}
-              className="bms-link-btn inline-flex items-center gap-1.5 text-[14px]"
+          {!apiError && hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="bms-link-btn text-[14px]"
             >
-              <span>View All Businesses</span>
-              <ArrowRight size={16} aria-hidden="true" />
-            </a>
+              Clear Filters
+            </button>
           )}
         </div>
 
@@ -146,19 +141,6 @@ export default function BusinessGrid({
                         {biz.description}
                       </p>
                     )}
-
-                    <div className="mt-auto pt-4">
-                      <a
-                        href={`/businesses/${biz.id}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onViewDetails(biz);
-                        }}
-                        className="bms-btn bms-btn--secondary w-full hover:bg-brand-purple hover:text-white"
-                      >
-                        View Details
-                      </a>
-                    </div>
                   </div>
                 </article>
               );

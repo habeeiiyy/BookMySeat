@@ -28,7 +28,6 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
 
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
 
     setIsLoading(true);
     setErrorMessage('');
@@ -39,25 +38,21 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
       signal: controller.signal,
     })
       .then((list) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setBusinesses(list);
+        setIsLoading(false);
       })
       .catch((err) => {
-        if (!active || err.name === 'AbortError') return;
+        if (controller.signal.aborted || err.name === 'AbortError') return;
         if (err.status === 401) {
           onAuthExpired();
           return;
         }
         setErrorMessage(err.message || 'Unable to load businesses.');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
+        setIsLoading(false);
       });
 
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [statusFilter, activeSearch, onAuthExpired]);
 
   const handleSearchSubmit = (e) => {

@@ -1,14 +1,4 @@
-import { Sparkles, Flower2, Scissors, Gem, Palette, PenTool } from 'lucide-react';
 import { CATEGORIES } from '../data/categories';
-
-const ICON_MAP = {
-  Sparkles,
-  Flower2,
-  Scissors,
-  Gem,
-  Palette,
-  PenTool,
-};
 
 export default function CategorySection({ activeCategory, onSelectCategory }) {
   return (
@@ -30,7 +20,7 @@ export default function CategorySection({ activeCategory, onSelectCategory }) {
 
         <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-6">
           {CATEGORIES.map((item) => {
-            const Icon = ICON_MAP[item.iconName] || Sparkles;
+            const Icon = item.icon;
             const isSelected = activeCategory === item.filterValue;
 
             return (

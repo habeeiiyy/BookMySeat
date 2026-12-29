@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Camera, Mail, MapPin, User } from 'lucide-react';
 import { updateCurrentUser } from '../api/auth';
+import FieldError from './FieldError';
 
 export default function EditProfilePage({
   user,
@@ -105,21 +106,6 @@ export default function EditProfilePage({
     }
   };
 
-  const renderFieldError = (field) => {
-    const messages = fieldErrors[field];
-    if (!messages) return null;
-    const list = Array.isArray(messages) ? messages : [messages];
-    return (
-      <div>
-        {list.map((msg, idx) => (
-          <p key={idx} className="bms-field-error">
-            {msg}
-          </p>
-        ))}
-      </div>
-    );
-  };
-
   return (
     <section className="py-8 sm:py-12">
       <div className="mx-auto max-w-[560px] px-4 sm:px-6">
@@ -173,7 +159,7 @@ export default function EditProfilePage({
                   </p>
                 </div>
               </div>
-              {renderFieldError('profile_image')}
+              <FieldError messages={fieldErrors.profile_image} />
             </div>
 
             <div>
@@ -191,7 +177,7 @@ export default function EditProfilePage({
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('full_name')}
+              <FieldError messages={fieldErrors.full_name} />
             </div>
 
             <div>
@@ -226,7 +212,7 @@ export default function EditProfilePage({
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('address')}
+              <FieldError messages={fieldErrors.address} />
             </div>
 
             <div className="flex flex-col gap-2.5 pt-2 sm:flex-row sm:justify-end">

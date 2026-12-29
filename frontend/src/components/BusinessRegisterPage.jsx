@@ -5,6 +5,7 @@ import {
   registerBusiness,
   submitBusinessForReview,
 } from '../api/businesses';
+import FieldError from './FieldError';
 
 export default function BusinessRegisterPage({
   accessToken,
@@ -42,28 +43,24 @@ export default function BusinessRegisterPage({
 
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
 
     setCategoriesLoading(true);
     setCategoriesError('');
 
     fetchBusinessCategories({ signal: controller.signal })
       .then((list) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setCategories(list);
         setCategoriesLoading(false);
       })
       .catch((err) => {
-        if (!active || err.name === 'AbortError') return;
+        if (controller.signal.aborted || err.name === 'AbortError') return;
         setCategories([]);
         setCategoriesError(err.message || 'Unable to load categories.');
         setCategoriesLoading(false);
       });
 
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [categoryRetryCount]);
 
   const handleChange = (e) => {
@@ -148,21 +145,6 @@ export default function BusinessRegisterPage({
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const renderFieldError = (field) => {
-    const messages = fieldErrors[field];
-    if (!messages) return null;
-    const list = Array.isArray(messages) ? messages : [messages];
-    return (
-      <div>
-        {list.map((msg, idx) => (
-          <p key={idx} className="bms-field-error">
-            {msg}
-          </p>
-        ))}
-      </div>
-    );
   };
 
   const handleSubmitForReview = async () => {
@@ -338,7 +320,7 @@ export default function BusinessRegisterPage({
                   No active business categories are available right now.
                 </p>
               )}
-              {renderFieldError('category')}
+              <FieldError messages={fieldErrors.category} />
             </div>
 
             <div>
@@ -357,7 +339,7 @@ export default function BusinessRegisterPage({
                   className="bms-input"
                 />
               </div>
-              {renderFieldError('name')}
+              <FieldError messages={fieldErrors.name} />
             </div>
 
             <div>
@@ -375,7 +357,7 @@ export default function BusinessRegisterPage({
                   className="bms-input"
                 />
               </div>
-              {renderFieldError('description')}
+              <FieldError messages={fieldErrors.description} />
             </div>
 
             <div>
@@ -393,7 +375,7 @@ export default function BusinessRegisterPage({
                   className="bms-input"
                 />
               </div>
-              {renderFieldError('address')}
+              <FieldError messages={fieldErrors.address} />
             </div>
 
             <div>
@@ -413,7 +395,7 @@ export default function BusinessRegisterPage({
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('city')}
+              <FieldError messages={fieldErrors.city} />
             </div>
 
             <div className="space-y-2.5 rounded-[8px] border border-surface-border bg-app-bg p-3.5">

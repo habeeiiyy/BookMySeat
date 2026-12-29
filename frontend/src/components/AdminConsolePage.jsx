@@ -20,39 +20,24 @@ const ADMIN_SECTIONS = [
   {
     group: 'PLATFORM',
     items: [
-      { id: 'customer-overview', label: 'Overview', icon: Eye, activeFeature: true },
-      { id: 'overview', label: 'Admin Overview', icon: LayoutDashboard, activeFeature: false },
+      { id: 'customer-overview', label: 'Overview', icon: Eye },
+      { id: 'overview', label: 'Admin Overview', icon: LayoutDashboard },
     ],
   },
   {
     group: 'MODERATION',
     items: [
-      { id: 'moderation', label: 'Business Moderation', icon: Store, activeFeature: false },
-      {
-        id: 'review-details',
-        label: 'Business Review Details',
-        icon: FileCheck2,
-        activeFeature: false,
-      },
-      {
-        id: 'category-requests',
-        label: 'Custom Category Requests',
-        icon: Sparkles,
-        activeFeature: false,
-      },
+      { id: 'moderation', label: 'Business Moderation', icon: Store },
+      { id: 'review-details', label: 'Business Review Details', icon: FileCheck2 },
+      { id: 'category-requests', label: 'Custom Category Requests', icon: Sparkles },
     ],
   },
   {
     group: 'DIRECTORY & FINANCE',
     items: [
-      { id: 'categories', label: 'Category Management', icon: Grid2x2, activeFeature: false },
-      { id: 'users', label: 'Users & Businesses', icon: Users, activeFeature: true },
-      {
-        id: 'reports',
-        label: 'Payment & 2% Reports',
-        icon: CircleDollarSign,
-        activeFeature: false,
-      },
+      { id: 'categories', label: 'Category Management', icon: Grid2x2 },
+      { id: 'users', label: 'Users & Businesses', icon: Users },
+      { id: 'reports', label: 'Payment & 2% Reports', icon: CircleDollarSign },
     ],
   },
 ];
@@ -73,6 +58,61 @@ export default function AdminConsolePage({
     ALL_ITEMS.find((item) => item.id === 'users');
 
   const ActiveIcon = activeItem.icon;
+
+  const renderActiveContent = () => {
+    switch (activeSectionId) {
+      case 'customer-overview':
+        return customerOverviewElement;
+      case 'users':
+        return (
+          <AdminUsersPage
+            currentUser={currentUser}
+            onAuthExpired={onAuthExpired}
+            embedded
+          />
+        );
+      case 'moderation':
+        return (
+          <AdminBusinessModeration
+            onSelectBusiness={(biz) => {
+              setSelectedBusiness(biz);
+              setActiveSectionId('review-details');
+            }}
+            onAuthExpired={onAuthExpired}
+          />
+        );
+      case 'review-details':
+        return (
+          <AdminBusinessReviewDetails
+            business={selectedBusiness}
+            onBusinessUpdated={(updated) => setSelectedBusiness(updated)}
+            onBackToQueue={() => setActiveSectionId('moderation')}
+            onAuthExpired={onAuthExpired}
+          />
+        );
+      case 'category-requests':
+        return <AdminCategoryRequests onAuthExpired={onAuthExpired} />;
+      default:
+        return (
+          <div className="bms-card py-14 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
+              <ActiveIcon size={22} aria-hidden="true" />
+            </div>
+            <h2 className="mt-4 text-[18px] leading-[24px] font-bold text-text-main">
+              {activeItem.label}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-[14px] leading-[20px] text-text-secondary">
+              This admin module is not connected yet and will be implemented in an upcoming
+              milestone.
+            </p>
+            <div className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-app-bg px-3 py-1 text-[12px] font-semibold text-text-secondary">
+              <Clock size={14} aria-hidden="true" />
+              <span>Coming soon</span>
+            </div>
+          </div>
+        );
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-app-bg lg:flex-row">
@@ -193,49 +233,7 @@ export default function AdminConsolePage({
         </div>
 
         <div className={activeSectionId === 'customer-overview' ? 'pb-8' : 'p-4 sm:p-6 lg:p-8'}>
-          {activeSectionId === 'customer-overview' ? (
-            customerOverviewElement
-          ) : activeSectionId === 'users' ? (
-            <AdminUsersPage
-              currentUser={currentUser}
-              onAuthExpired={onAuthExpired}
-              embedded
-            />
-          ) : activeSectionId === 'moderation' ? (
-            <AdminBusinessModeration
-              onSelectBusiness={(biz) => {
-                setSelectedBusiness(biz);
-                setActiveSectionId('review-details');
-              }}
-              onAuthExpired={onAuthExpired}
-            />
-          ) : activeSectionId === 'review-details' ? (
-            <AdminBusinessReviewDetails
-              business={selectedBusiness}
-              onBusinessUpdated={(updated) => setSelectedBusiness(updated)}
-              onBackToQueue={() => setActiveSectionId('moderation')}
-              onAuthExpired={onAuthExpired}
-            />
-          ) : activeSectionId === 'category-requests' ? (
-            <AdminCategoryRequests onAuthExpired={onAuthExpired} />
-          ) : (
-            <div className="bms-card py-14 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
-                <ActiveIcon size={22} aria-hidden="true" />
-              </div>
-              <h2 className="mt-4 text-[18px] leading-[24px] font-bold text-text-main">
-                {activeItem.label}
-              </h2>
-              <p className="mx-auto mt-2 max-w-md text-[14px] leading-[20px] text-text-secondary">
-                This admin module is not connected yet and will be implemented in an upcoming
-                milestone.
-              </p>
-              <div className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-app-bg px-3 py-1 text-[12px] font-semibold text-text-secondary">
-                <Clock size={14} aria-hidden="true" />
-                <span>Coming soon</span>
-              </div>
-            </div>
-          )}
+          {renderActiveContent()}
         </div>
       </div>
     </div>
