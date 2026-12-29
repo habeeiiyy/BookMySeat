@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 
 export default function HeroSearch({ currentUser, query, onQueryChange, onSearchSubmit }) {
@@ -7,7 +8,7 @@ export default function HeroSearch({ currentUser, query, onQueryChange, onSearch
   };
 
   const greetingName = currentUser
-    ? currentUser.first_name || currentUser.username
+    ? currentUser.full_name || currentUser.email
     : '';
 
   const mobileSearchInput = (
@@ -76,11 +77,36 @@ export default function HeroSearch({ currentUser, query, onQueryChange, onSearch
   return (
     <section id="home" className="bg-surface border-b border-surface-border md:border-b-0 md:bg-transparent md:pt-8 md:pb-6">
       <div className="bms-container">
-        {/* Mobile top greeting + full-width search bar matching Figma */}
+        {/* Mobile top hero / greeting + full-width search bar */}
         <div className="md:hidden py-4 space-y-3">
-          <h1 className="text-[22px] leading-[28px] font-bold tracking-[-0.3px] text-text-main">
-            {greetingName ? `Hi, ${greetingName}` : 'Find a service. Book a time.'}
-          </h1>
+          {currentUser ? (
+            <h1 className="text-[22px] leading-[28px] font-bold tracking-[-0.3px] text-text-main">
+              Hi, {greetingName}
+            </h1>
+          ) : (
+            <div className="rounded-[12px] bg-primary-dark p-4 text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.4px] text-accent-lavender">
+                Skip the wait
+              </p>
+              <h1 className="mt-1 text-[22px] leading-[28px] font-extrabold tracking-[-0.3px] text-white">
+                Your seat is waiting!
+              </h1>
+              <p className="mt-1 text-[13px] leading-[18px] text-accent-lavender">
+                Sign in to book trusted salons, spas, and studios in seconds.
+              </p>
+              <div className="mt-3 flex items-center gap-2.5">
+                <Link to="/login" className="bms-btn bms-btn--primary py-2 px-4 text-[13px]">
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="text-[13px] font-semibold text-white/90 hover:text-white underline underline-offset-2"
+                >
+                  Create account
+                </Link>
+              </div>
+            </div>
+          )}
           {mobileSearchInput}
         </div>
 

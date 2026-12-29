@@ -86,7 +86,7 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
       const updatedUser = await setAdminUserBlocked(confirmTarget.id, shouldBlock);
       setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
       setSuccessMessage(
-        `User @${updatedUser.username} has been ${shouldBlock ? 'blocked' : 'unblocked'}.`
+        `User ${updatedUser.email} has been ${shouldBlock ? 'blocked' : 'unblocked'}.`
       );
       setConfirmTarget(null);
     } catch (err) {
@@ -150,8 +150,8 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search username, email, or name..."
-                aria-label="Search username, email, or name"
+                placeholder="Search email or full name..."
+                aria-label="Search email or full name"
                 className="bms-input bms-input--with-icon bms-input--with-action"
               />
               {(searchInput || activeSearch) && (
@@ -219,7 +219,6 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-surface-border bg-app-bg text-[12px] leading-[16px] font-semibold tracking-[0.1px] text-text-secondary">
-                    <th className="px-4 py-3">Username</th>
                     <th className="px-4 py-3">Full Name</th>
                     <th className="px-4 py-3">Email</th>
                     <th className="px-4 py-3">Role</th>
@@ -231,13 +230,11 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
                 <tbody className="divide-y divide-surface-border text-[13px] leading-[18px] text-text-main">
                   {users.map((u) => {
                     const isSelf = currentUser && u.id === currentUser.id;
-                    const fullName =
-                      [u.first_name, u.last_name].filter(Boolean).join(' ') || '—';
+                    const fullName = u.full_name || '—';
 
                     return (
                       <tr key={u.id} className="hover:bg-app-bg/60 transition-colors duration-120">
-                        <td className="px-4 py-3 font-semibold text-text-main">@{u.username}</td>
-                        <td className="px-4 py-3">{fullName}</td>
+                        <td className="px-4 py-3 font-semibold text-text-main">{fullName}</td>
                         <td className="px-4 py-3 text-text-secondary">{u.email}</td>
                         <td className="px-4 py-3 capitalize">
                           <span className="bms-badge bms-badge--purple">
@@ -254,7 +251,7 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
                           )}
                         </td>
                         <td className="px-4 py-3 text-text-secondary tabular-nums">
-                          {formatDate(u.date_joined)}
+                          {formatDate(u.created_at)}
                         </td>
                         <td className="px-4 py-3 text-right">
                           {isSelf ? (
@@ -333,8 +330,8 @@ export default function AdminUsersPage({ currentUser, onAuthExpired }) {
             </h2>
             <p className="mt-2 text-[14px] leading-[20px] text-text-secondary">
               {confirmTarget.is_active
-                ? `Are you sure you want to block @${confirmTarget.username}? They will not be able to log in or access protected endpoints.`
-                : `Are you sure you want to unblock @${confirmTarget.username}? They will regain access to their account.`}
+                ? `Are you sure you want to block ${confirmTarget.email}? They will not be able to log in or access protected endpoints.`
+                : `Are you sure you want to unblock ${confirmTarget.email}? They will regain access to their account.`}
             </p>
             <div className="mt-6 flex justify-end gap-2.5">
               <button

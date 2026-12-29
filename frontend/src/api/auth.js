@@ -206,12 +206,13 @@ export async function fetchCurrentUser(accessToken) {
 }
 
 export async function updateCurrentUser(payload, accessToken) {
+  const isFormData = payload instanceof FormData;
   let response;
   try {
     response = await authFetch(`${API_BASE_URL}/api/auth/me/`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers: isFormData ? {} : { 'Content-Type': 'application/json' },
+      body: isFormData ? payload : JSON.stringify(payload),
       tokenOverride: accessToken,
     });
   } catch (err) {
@@ -230,6 +231,101 @@ export async function updateCurrentUser(payload, accessToken) {
         : 'Unable to update profile. Please check your details.',
       response.status
     );
+  }
+  return data;
+}
+
+export async function requestEmailChange(newEmail, accessToken) {
+  let response;
+  try {
+    response = await authFetch(`${API_BASE_URL}/api/auth/request-email-change/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_email: newEmail }),
+      tokenOverride: accessToken,
+    });
+  } catch (err) {
+    if (err.status === 401) throw err;
+    const netErr = new Error('Network error: Unable to reach the server.');
+    netErr.status = 0;
+    throw netErr;
+  }
+
+  const data = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw createApiError(
+      data,
+      response.status === 401
+        ? 'Your session has expired. Please sign in again.'
+        : 'Unable to send verification link.',
+      response.status
+    );
+  }
+  return data;
+}
+
+export async function verifyEmailChange(token) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/auth/verify-email-change/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ token }),
+    });
+  } catch {
+    throw new Error('Network error: Unable to reach the server.');
+  }
+
+  const data = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw createApiError(data, 'Email verification failed.', response.status);
+  }
+  return data;
+}
+
+export async function forgotPassword(email) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/auth/forgot-password/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    throw new Error('Network error: Unable to reach the server.');
+  }
+
+  const data = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw createApiError(data, 'Unable to process password reset request.', response.status);
+  }
+  return data;
+}
+
+export async function resetPassword(payload) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/auth/reset-password/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error('Network error: Unable to reach the server.');
+  }
+
+  const data = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw createApiError(data, 'Unable to reset password.', response.status);
   }
   return data;
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { loginUser } from '../api/auth';
 
 export default function LoginPage({
@@ -8,7 +8,7 @@ export default function LoginPage({
   successMessage,
   infoMessage,
 }) {
-  const [form, setForm] = useState({ username: '', password: '' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -32,7 +32,7 @@ export default function LoginPage({
       await onSuccess(data);
     } catch (err) {
       setFieldErrors(err.fieldErrors || {});
-      setErrorMessage(err.message || 'Invalid username or password.');
+      setErrorMessage(err.message || 'Invalid email or password.');
     } finally {
       setIsSubmitting(false);
     }
@@ -48,6 +48,14 @@ export default function LoginPage({
   return (
     <section className="py-11 sm:py-14">
       <div className="mx-auto max-w-[440px] px-4 sm:px-6">
+        <Link
+          to="/"
+          className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Back to Home</span>
+        </Link>
+
         <div className="bms-card">
           <h1 className="bms-page-title">Welcome back</h1>
           <p className="bms-page-subtitle">Sign in to your BookMySeat account.</p>
@@ -75,30 +83,35 @@ export default function LoginPage({
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             <div>
-              <label htmlFor="login-username" className="bms-label">
-                Username
+              <label htmlFor="login-email" className="bms-label">
+                Email
               </label>
               <div className="bms-input-wrap">
-                <User className="bms-input-icon" aria-hidden="true" />
+                <Mail className="bms-input-icon" aria-hidden="true" />
                 <input
-                  id="login-username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  value={form.username}
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={form.email}
                   onChange={handleChange}
-                  placeholder="Enter your username"
+                  placeholder="Enter your email"
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('username')}
+              {renderFieldError('email')}
             </div>
 
             <div>
-              <label htmlFor="login-password" className="bms-label">
-                Password
-              </label>
-              <div className="bms-input-wrap">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="login-password" className="bms-label mb-0">
+                  Password
+                </label>
+                <Link to="/forgot-password" className="bms-link-btn text-[12px]">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="bms-input-wrap mt-1.5">
                 <Lock className="bms-input-icon" aria-hidden="true" />
                 <input
                   id="login-password"

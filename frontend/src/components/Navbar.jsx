@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock, Compass, Home, LogOut, Shield, Store, User } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Compass, Home, LogOut, Shield, Store, User } from 'lucide-react';
 
 export default function Navbar({
   currentUser,
@@ -32,8 +32,7 @@ export default function Navbar({
   const isAdmin = currentUser?.role === 'admin';
 
   const displayName = currentUser
-    ? [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ') ||
-      currentUser.username
+    ? currentUser.full_name || currentUser.email
     : '';
 
   const state = businessStatus?.state || 'none';
@@ -159,16 +158,18 @@ export default function Navbar({
               >
                 Home
               </NavLink>
-              <Link
-                to="/#explore"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onExploreClick();
-                }}
-                className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
-              >
-                Explore
-              </Link>
+              {currentUser && (
+                <Link
+                  to="/#explore"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onExploreClick();
+                  }}
+                  className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
+                >
+                  Explore
+                </Link>
+              )}
             </nav>
           )}
 
@@ -197,7 +198,7 @@ export default function Navbar({
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft-purple text-brand-purple">
                       <Shield size={13} aria-hidden="true" />
                     </span>
-                    <span>@{currentUser.username}</span>
+                    <span>{currentUser.full_name || currentUser.email}</span>
                   </span>
                   <button
                     type="button"
@@ -240,12 +241,13 @@ export default function Navbar({
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 flex h-[64px] items-center justify-around border-t border-surface-border bg-surface md:hidden"
-      >
-        {isAdmin ? (
+      {/* Mobile Bottom Navigation (logged-in users only) */}
+      {currentUser && (
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 flex h-[64px] items-center justify-around border-t border-surface-border bg-surface md:hidden"
+        >
+          {isAdmin ? (
           <>
             <NavLink
               to="/admin/users"
@@ -267,58 +269,59 @@ export default function Navbar({
               <span>Logout</span>
             </button>
           </>
-        ) : (
-          <>
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
-                  isActive ? 'text-brand-purple' : 'text-text-secondary'
-                }`
-              }
-            >
-              <Home size={20} strokeWidth={2} aria-hidden="true" />
-              <span>Home</span>
-            </NavLink>
+          ) : (
+            <>
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                    isActive ? 'text-brand-purple' : 'text-text-secondary'
+                  }`
+                }
+              >
+                <Home size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Home</span>
+              </NavLink>
 
-            <Link
-              to="/#explore"
-              onClick={(e) => {
-                e.preventDefault();
-                onExploreClick();
-              }}
-              className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:text-brand-purple"
-            >
-              <Compass size={20} strokeWidth={2} aria-hidden="true" />
-              <span>Explore</span>
-            </Link>
+              <Link
+                to="/#explore"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onExploreClick();
+                }}
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:text-brand-purple"
+              >
+                <Compass size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Explore</span>
+              </Link>
 
-            <button
-              type="button"
-              onClick={() => setPanelOpen((open) => !open)}
-              className={`flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold cursor-pointer ${
-                panelOpen ? 'text-brand-purple' : 'text-text-secondary'
-              }`}
-            >
-              <Store size={20} strokeWidth={2} aria-hidden="true" />
-              <span>Business</span>
-            </button>
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                title="Bookings coming soon"
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary/50 cursor-not-allowed"
+              >
+                <Calendar size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Bookings</span>
+              </button>
 
-            <NavLink
-              to={currentUser ? '/profile' : '/login'}
-              className={({ isActive }) =>
-                `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
-                  isActive ? 'text-brand-purple' : 'text-text-secondary'
-                }`
-              }
-            >
-              <User size={20} strokeWidth={2} aria-hidden="true" />
-              <span>{currentUser ? 'Profile' : 'Login'}</span>
-            </NavLink>
-          </>
-        )}
-      </nav>
+              <NavLink
+                to="/profile"
+                className={({ isActive }) =>
+                  `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                    isActive ? 'text-brand-purple' : 'text-text-secondary'
+                  }`
+                }
+              >
+                <User size={20} strokeWidth={2} aria-hidden="true" />
+                <span>Profile</span>
+              </NavLink>
+            </>
+          )}
+        </nav>
+      )}
     </>
   );
 }

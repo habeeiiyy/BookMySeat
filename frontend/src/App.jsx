@@ -9,12 +9,14 @@ import RegisterPage from './components/RegisterPage';
 import ProfilePage from './components/ProfilePage';
 import EditProfilePage from './components/EditProfilePage';
 import ChangePasswordPage from './components/ChangePasswordPage';
+import VerifyEmailPage from './components/VerifyEmailPage';
+import ForgotPasswordPage from './components/ForgotPasswordPage';
+import ResetPasswordPage from './components/ResetPasswordPage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
 import OwnerDashboardPage from './components/OwnerDashboardPage';
 import AdminUsersPage from './components/AdminUsersPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleGuard from './components/RoleGuard';
-import Footer from './components/Footer';
 import { fetchMyBusinessStatus, fetchPublicBusinesses } from './api/businesses';
 import {
   clearTokens,
@@ -247,7 +249,7 @@ export default function App() {
         onLogoutClick={handleLogout}
       />
 
-      <main className="flex-1 pb-20 md:pb-0">
+      <main className={`flex-1 ${currentUser ? 'pb-20 md:pb-0' : ''}`}>
         <Routes>
           <Route path="/" element={homepageElement} />
           <Route
@@ -272,6 +274,17 @@ export default function App() {
               ) : (
                 <RegisterPage onSuccess={handleRegisterSuccess} />
               )
+            }
+          />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="/verify-email"
+            element={
+              <VerifyEmailPage
+                currentUser={currentUser}
+                onEmailUpdated={(updatedUser) => setCurrentUser(updatedUser)}
+              />
             }
           />
           <Route
@@ -363,13 +376,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-
-      <Footer
-        onExploreClick={() => scrollToSection('explore')}
-        onActionNotice={(label) =>
-          showNotice(`${label} page will be added in an upcoming release.`)
-        }
-      />
 
       {notice && (
         <div

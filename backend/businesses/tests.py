@@ -10,7 +10,7 @@ User = get_user_model()
 class BusinessCategoryModelTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
-            username='cat_admin',
+            full_name='Category Admin',
             email='cat_admin@example.com',
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
@@ -43,7 +43,7 @@ class BusinessCategoryModelTests(TestCase):
 class BusinessModelTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(
-            username='biz_owner',
+            full_name='Business Owner',
             email='biz_owner@example.com',
             password='StrongPassword!2026',
             role=User.Role.BUSINESS_OWNER,
@@ -130,25 +130,25 @@ class BusinessRegistrationAPITests(APITestCase):
     def setUp(self):
         self.register_url = reverse('business-register')
         self.customer = User.objects.create_user(
-            username='reg_customer',
+            full_name='Reg Customer',
             email='reg_customer@example.com',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
         self.other_customer = User.objects.create_user(
-            username='other_customer',
+            full_name='Other Customer',
             email='other_customer@example.com',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
         self.owner = User.objects.create_user(
-            username='reg_owner',
+            full_name='Reg Owner',
             email='reg_owner@example.com',
             password='StrongPassword!2026',
             role=User.Role.BUSINESS_OWNER,
         )
         self.admin = User.objects.create_user(
-            username='reg_admin',
+            full_name='Reg Admin',
             email='reg_admin@example.com',
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
@@ -266,25 +266,25 @@ class BusinessCategoryListAPITests(APITestCase):
 class BusinessSubmitAPITests(APITestCase):
     def setUp(self):
         self.customer = User.objects.create_user(
-            username='submit_customer',
+            full_name='Submit Customer',
             email='submit_customer@example.com',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
         self.other_customer = User.objects.create_user(
-            username='submit_other',
+            full_name='Submit Other',
             email='submit_other@example.com',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
         self.owner_role_user = User.objects.create_user(
-            username='submit_owner_role',
+            full_name='Submit Owner Role',
             email='submit_owner_role@example.com',
             password='StrongPassword!2026',
             role=User.Role.BUSINESS_OWNER,
         )
         self.admin = User.objects.create_user(
-            username='submit_admin',
+            full_name='Submit Admin',
             email='submit_admin@example.com',
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
@@ -394,7 +394,7 @@ class PublicBusinessListAPITests(APITestCase):
     def setUp(self):
         self.list_url = reverse('business-list')
         self.owner = User.objects.create_user(
-            username='pub_owner',
+            full_name='Pub Owner',
             email='pub_owner@example.com',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
@@ -511,7 +511,7 @@ class OwnerStatusAndDashboardAPITests(APITestCase):
         self.status_url = reverse('business-my-status')
         self.dashboard_url = reverse('business-owner-dashboard')
         self.user = User.objects.create_user(
-            username='entry_user',
+            full_name='Entry User',
             email='entry_user@example.com',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,

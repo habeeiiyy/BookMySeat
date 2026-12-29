@@ -5,8 +5,7 @@ export default function ProfilePage({ user, onLogout }) {
   const location = useLocation();
   const successMessage = location.state?.successMessage || '';
 
-  const fullName =
-    [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username;
+  const fullName = user.full_name || user.email;
 
   const initials = fullName
     .split(/\s+/)
@@ -27,9 +26,17 @@ export default function ProfilePage({ user, onLogout }) {
         </Link>
 
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-dark text-[18px] font-bold text-white">
-            {initials || 'U'}
-          </div>
+          {user.profile_image ? (
+            <img
+              src={user.profile_image}
+              alt={`${fullName}'s profile`}
+              className="h-16 w-16 rounded-full border border-surface-border object-cover"
+            />
+          ) : (
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-dark text-[18px] font-bold text-white">
+              {initials || 'U'}
+            </div>
+          )}
           <h1 className="mt-3 text-[20px] leading-[28px] font-bold text-text-main">
             {fullName}
           </h1>
@@ -59,28 +66,23 @@ export default function ProfilePage({ user, onLogout }) {
 
           <dl className="mt-4 divide-y divide-surface-border rounded-[8px] border border-surface-border bg-app-bg px-4">
             <div className="flex flex-col gap-0.5 py-3">
-              <dt className="text-[12px] font-semibold text-text-secondary">First Name</dt>
+              <dt className="text-[12px] font-semibold text-text-secondary">Full Name</dt>
               <dd className="text-[14px] font-medium text-text-main">
-                {user.first_name || 'Not set'}
+                {user.full_name || 'Not set'}
               </dd>
-            </div>
-
-            <div className="flex flex-col gap-0.5 py-3">
-              <dt className="text-[12px] font-semibold text-text-secondary">Last Name</dt>
-              <dd className="text-[14px] font-medium text-text-main">
-                {user.last_name || 'Not set'}
-              </dd>
-            </div>
-
-            <div className="flex flex-col gap-0.5 py-3">
-              <dt className="text-[12px] font-semibold text-text-secondary">Username</dt>
-              <dd className="text-[14px] font-medium text-text-main">@{user.username}</dd>
             </div>
 
             <div className="flex flex-col gap-0.5 py-3">
               <dt className="text-[12px] font-semibold text-text-secondary">Email</dt>
               <dd className="text-[14px] font-medium text-text-main">
                 {user.email || 'Not set'}
+              </dd>
+            </div>
+
+            <div className="flex flex-col gap-0.5 py-3">
+              <dt className="text-[12px] font-semibold text-text-secondary">Address</dt>
+              <dd className="text-[14px] font-medium text-text-main">
+                {user.address || 'Not set'}
               </dd>
             </div>
           </dl>

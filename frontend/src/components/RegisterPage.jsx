@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, User, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, AlertCircle } from 'lucide-react';
 import { registerUser } from '../api/auth';
 
 export default function RegisterPage({ onSuccess }) {
   const [form, setForm] = useState({
-    username: '',
-    first_name: '',
-    last_name: '',
+    full_name: '',
     email: '',
     password: '',
     confirm_password: '',
@@ -69,6 +67,14 @@ export default function RegisterPage({ onSuccess }) {
   return (
     <section className="py-11 sm:py-14">
       <div className="mx-auto max-w-[480px] px-4 sm:px-6">
+        <Link
+          to="/"
+          className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Back to Home</span>
+        </Link>
+
         <div className="bms-card">
           <h1 className="bms-page-title">Create your BookMySeat account</h1>
           <p className="bms-page-subtitle">
@@ -84,63 +90,23 @@ export default function RegisterPage({ onSuccess }) {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             <div>
-              <label htmlFor="reg-username" className="bms-label">
-                Username
+              <label htmlFor="reg-full-name" className="bms-label">
+                Full Name
               </label>
               <div className="bms-input-wrap">
                 <User className="bms-input-icon" aria-hidden="true" />
                 <input
-                  id="reg-username"
-                  name="username"
+                  id="reg-full-name"
+                  name="full_name"
                   type="text"
-                  autoComplete="username"
-                  value={form.username}
+                  autoComplete="name"
+                  value={form.full_name}
                   onChange={handleChange}
-                  placeholder="Choose a username"
+                  placeholder="Enter your full name"
                   className="bms-input bms-input--with-icon"
                 />
               </div>
-              {renderFieldError('username')}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="reg-first-name" className="bms-label">
-                  First Name
-                </label>
-                <div className="bms-input-wrap">
-                  <input
-                    id="reg-first-name"
-                    name="first_name"
-                    type="text"
-                    autoComplete="given-name"
-                    value={form.first_name}
-                    onChange={handleChange}
-                    placeholder="First name"
-                    className="bms-input"
-                  />
-                </div>
-                {renderFieldError('first_name')}
-              </div>
-
-              <div>
-                <label htmlFor="reg-last-name" className="bms-label">
-                  Last Name
-                </label>
-                <div className="bms-input-wrap">
-                  <input
-                    id="reg-last-name"
-                    name="last_name"
-                    type="text"
-                    autoComplete="family-name"
-                    value={form.last_name}
-                    onChange={handleChange}
-                    placeholder="Last name"
-                    className="bms-input"
-                  />
-                </div>
-                {renderFieldError('last_name')}
-              </div>
+              {renderFieldError('full_name')}
             </div>
 
             <div>

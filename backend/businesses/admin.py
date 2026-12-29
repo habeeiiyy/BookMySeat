@@ -21,4 +21,4 @@ class BusinessAdmin(admin.ModelAdmin):
         'category',
         'city',
     )
-    search_fields = ('name', 'city', 'owner__username', 'owner__email')
+    search_fields = ('name', 'city', 'owner__full_name', 'owner__email')

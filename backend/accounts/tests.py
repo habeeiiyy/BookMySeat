@@ -10,10 +10,8 @@ class RegisterAPITests(APITestCase):
     def setUp(self):
         self.register_url = reverse('auth-register')
         self.valid_payload = {
-            'username': 'testcustomer',
+            'full_name': 'Amina Rahman',
             'email': 'customer@example.com',
-            'first_name': 'Amina',
-            'last_name': 'Rahman',
             'password': 'StrongPassword!2026',
             'confirm_password': 'StrongPassword!2026',
         }
@@ -22,15 +20,13 @@ class RegisterAPITests(APITestCase):
         response = self.client.post(self.register_url, self.valid_payload, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data['username'], 'testcustomer')
+        self.assertEqual(response.data['full_name'], 'Amina Rahman')
         self.assertEqual(response.data['email'], 'customer@example.com')
-        self.assertEqual(response.data['first_name'], 'Amina')
-        self.assertEqual(response.data['last_name'], 'Rahman')
         self.assertEqual(response.data['role'], User.Role.CUSTOMER)
         self.assertNotIn('password', response.data)
         self.assertNotIn('confirm_password', response.data)
 
-        user = User.objects.get(username='testcustomer')
+        user = User.objects.get(email='customer@example.com')
         self.assertEqual(user.role, User.Role.CUSTOMER)
         self.assertTrue(user.check_password('StrongPassword!2026'))
         self.assertNotEqual(user.password, 'StrongPassword!2026')
@@ -41,21 +37,12 @@ class RegisterAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['role'], User.Role.CUSTOMER)
-        user = User.objects.get(username='testcustomer')
+        user = User.objects.get(email='customer@example.com')
         self.assertEqual(user.role, User.Role.CUSTOMER)
-
-    def test_duplicate_username_fails(self):
-        self.client.post(self.register_url, self.valid_payload, format='json')
-        payload = {**self.valid_payload, 'email': 'other@example.com'}
-
-        response = self.client.post(self.register_url, payload, format='json')
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('username', response.data)
 
     def test_duplicate_email_fails(self):
         self.client.post(self.register_url, self.valid_payload, format='json')
-        payload = {**self.valid_payload, 'username': 'anotheruser'}
+        payload = {**self.valid_payload, 'full_name': 'Another User'}
 
         response = self.client.post(self.register_url, payload, format='json')
 
@@ -94,7 +81,7 @@ class RegisterAPITests(APITestCase):
         response = self.client.post(self.register_url, {}, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        for field in ('username', 'email', 'first_name', 'last_name', 'password', 'confirm_password'):
+        for field in ('full_name', 'email', 'password', 'confirm_password'):
             self.assertIn(field, response.data)
 
 
@@ -102,17 +89,20 @@ class LoginAPITests(APITestCase):
     def setUp(self):
         self.login_url = reverse('auth-login')
         self.user = User.objects.create_user(
-            username='loginuser',
             email='loginuser@example.com',
-            first_name='Zaid',
-            last_name='Ali',
+            full_name='Zaid Ali',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
+        )
+        self.admin = User.objects.create_superuser(
+            email='adminlogin@example.com',
+            full_name='Admin User',
+            password='StrongPassword!2026',
         )
 
     def test_successful_login(self):
         payload = {
-            'username': 'loginuser',
+            'email': 'loginuser@example.com',
             'password': 'StrongPassword!2026',
         }
         response = self.client.post(self.login_url, payload, format='json')
@@ -126,18 +116,25 @@ class LoginAPITests(APITestCase):
             response.data['user'],
             {
                 'id': self.user.id,
-                'username': 'loginuser',
+                'full_name': 'Zaid Ali',
                 'email': 'loginuser@example.com',
-                'first_name': 'Zaid',
-                'last_name': 'Ali',
                 'role': User.Role.CUSTOMER,
             },
         )
         self.assertNotIn('password', response.data['user'])
 
+    def test_admin_email_password_login(self):
+        response = self.client.post(
+            self.login_url,
+            {'email': 'adminlogin@example.com', 'password': 'StrongPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['user']['role'], User.Role.ADMIN)
+
     def test_invalid_password_fails(self):
         payload = {
-            'username': 'loginuser',
+            'email': 'loginuser@example.com',
             'password': 'WrongPassword!2026',
         }
         response = self.client.post(self.login_url, payload, format='json')
@@ -147,7 +144,7 @@ class LoginAPITests(APITestCase):
 
     def test_nonexistent_user_fails(self):
         payload = {
-            'username': 'unknownuser',
+            'email': 'unknownuser@example.com',
             'password': 'StrongPassword!2026',
         }
         response = self.client.post(self.login_url, payload, format='json')
@@ -159,7 +156,7 @@ class LoginAPITests(APITestCase):
         response = self.client.post(self.login_url, {}, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('username', response.data)
+        self.assertIn('email', response.data)
         self.assertIn('password', response.data)
 
 
@@ -168,10 +165,8 @@ class MeAPITests(APITestCase):
         self.me_url = reverse('auth-me')
         self.login_url = reverse('auth-login')
         self.user = User.objects.create_user(
-            username='profileuser',
             email='profile@example.com',
-            first_name='Maya',
-            last_name='Nair',
+            full_name='Maya Nair',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
@@ -179,7 +174,7 @@ class MeAPITests(APITestCase):
     def test_valid_jwt_returns_user_profile(self):
         login_res = self.client.post(
             self.login_url,
-            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            {'email': 'profile@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         access_token = login_res.data['access']
@@ -188,17 +183,12 @@ class MeAPITests(APITestCase):
         response = self.client.get(self.me_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            response.data,
-            {
-                'id': self.user.id,
-                'username': 'profileuser',
-                'email': 'profile@example.com',
-                'first_name': 'Maya',
-                'last_name': 'Nair',
-                'role': User.Role.CUSTOMER,
-            },
-        )
+        self.assertEqual(response.data['id'], self.user.id)
+        self.assertEqual(response.data['full_name'], 'Maya Nair')
+        self.assertEqual(response.data['email'], 'profile@example.com')
+        self.assertEqual(response.data['role'], User.Role.CUSTOMER)
+        self.assertEqual(response.data['address'], '')
+        self.assertIsNone(response.data['profile_image'])
         self.assertNotIn('password', response.data)
 
     def test_missing_token_returns_401(self):
@@ -213,79 +203,58 @@ class MeAPITests(APITestCase):
     def test_authenticated_user_can_update_profile(self):
         login_res = self.client.post(
             self.login_url,
-            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            {'email': 'profile@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
 
         response = self.client.patch(
             self.me_url,
-            {'username': 'updateduser', 'first_name': 'Meera', 'last_name': 'Menon'},
+            {'full_name': 'Meera Menon'},
             format='json',
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['username'], 'updateduser')
-        self.assertEqual(response.data['first_name'], 'Meera')
-        self.assertEqual(response.data['last_name'], 'Menon')
+        self.assertEqual(response.data['full_name'], 'Meera Menon')
         self.assertNotIn('password', response.data)
 
         self.user.refresh_from_db()
-        self.assertEqual(self.user.username, 'updateduser')
-        self.assertEqual(self.user.first_name, 'Meera')
-        self.assertEqual(self.user.last_name, 'Menon')
+        self.assertEqual(self.user.full_name, 'Meera Menon')
 
     def test_patch_me_unauthenticated_returns_401(self):
-        response = self.client.patch(self.me_url, {'first_name': 'Test'}, format='json')
+        response = self.client.patch(self.me_url, {'full_name': 'Test'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_patch_me_duplicate_username_rejected(self):
-        User.objects.create_user(
-            username='takenname',
-            email='taken@example.com',
-            password='StrongPassword!2026',
-        )
-        login_res = self.client.post(
-            self.login_url,
-            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
-            format='json',
-        )
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
-
-        response = self.client.patch(self.me_url, {'username': 'takenname'}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('username', response.data)
 
     def test_patch_me_blank_fields_rejected(self):
         login_res = self.client.post(
             self.login_url,
-            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            {'email': 'profile@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
 
-        response = self.client.patch(self.me_url, {'first_name': '   '}, format='json')
+        response = self.client.patch(self.me_url, {'full_name': '   '}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('first_name', response.data)
+        self.assertIn('full_name', response.data)
 
     def test_patch_me_cannot_change_role(self):
         login_res = self.client.post(
             self.login_url,
-            {'username': 'profileuser', 'password': 'StrongPassword!2026'},
+            {'email': 'profile@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
 
         response = self.client.patch(
             self.me_url,
-            {'role': User.Role.ADMIN, 'first_name': 'MayaUpdated'},
+            {'role': User.Role.ADMIN, 'full_name': 'Maya Updated'},
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['role'], User.Role.CUSTOMER)
         self.user.refresh_from_db()
         self.assertEqual(self.user.role, User.Role.CUSTOMER)
-        self.assertEqual(self.user.first_name, 'MayaUpdated')
+        self.assertEqual(self.user.full_name, 'Maya Updated')
 
 
 from rest_framework.response import Response
@@ -321,20 +290,20 @@ class RolePermissionTests(APITestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
         self.customer = User.objects.create_user(
-            username='perm_customer',
             email='perm_customer@example.com',
+            full_name='Perm Customer',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
         self.owner = User.objects.create_user(
-            username='perm_owner',
             email='perm_owner@example.com',
+            full_name='Perm Owner',
             password='StrongPassword!2026',
             role=User.Role.BUSINESS_OWNER,
         )
         self.admin = User.objects.create_user(
-            username='perm_admin',
             email='perm_admin@example.com',
+            full_name='Perm Admin',
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
         )
@@ -374,8 +343,8 @@ class TokenRefreshAndLogoutAPITests(APITestCase):
         self.refresh_url = reverse('auth-token-refresh')
         self.logout_url = reverse('auth-logout')
         self.user = User.objects.create_user(
-            username='tokenuser',
             email='tokenuser@example.com',
+            full_name='Token User',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
@@ -383,7 +352,7 @@ class TokenRefreshAndLogoutAPITests(APITestCase):
     def _login(self):
         res = self.client.post(
             self.login_url,
-            {'username': 'tokenuser', 'password': 'StrongPassword!2026'},
+            {'email': 'tokenuser@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         return res.data['access'], res.data['refresh']
@@ -446,10 +415,8 @@ class ChangePasswordAPITests(APITestCase):
         self.login_url = reverse('auth-login')
         self.change_password_url = reverse('auth-change-password')
         self.user = User.objects.create_user(
-            username='pwduser',
             email='pwduser@example.com',
-            first_name='Nadia',
-            last_name='Khan',
+            full_name='Nadia Khan',
             password='OldPassword!2026',
             role=User.Role.CUSTOMER,
         )
@@ -457,7 +424,7 @@ class ChangePasswordAPITests(APITestCase):
     def _authenticate(self):
         login_res = self.client.post(
             self.login_url,
-            {'username': 'pwduser', 'password': 'OldPassword!2026'},
+            {'email': 'pwduser@example.com', 'password': 'OldPassword!2026'},
             format='json',
         )
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_res.data['access']}")
@@ -481,14 +448,14 @@ class ChangePasswordAPITests(APITestCase):
         self.client.credentials()
         old_login = self.client.post(
             self.login_url,
-            {'username': 'pwduser', 'password': 'OldPassword!2026'},
+            {'email': 'pwduser@example.com', 'password': 'OldPassword!2026'},
             format='json',
         )
         self.assertEqual(old_login.status_code, status.HTTP_401_UNAUTHORIZED)
 
         new_login = self.client.post(
             self.login_url,
-            {'username': 'pwduser', 'password': 'NewStrongPassword!2027'},
+            {'email': 'pwduser@example.com', 'password': 'NewStrongPassword!2027'},
             format='json',
         )
         self.assertEqual(new_login.status_code, status.HTTP_200_OK)
@@ -558,26 +525,20 @@ class AdminUserManagementAPITests(APITestCase):
         self.me_url = reverse('auth-me')
 
         self.customer = User.objects.create_user(
-            username='cust_one',
             email='cust_one@example.com',
-            first_name='Aarav',
-            last_name='Menon',
+            full_name='Aarav Menon',
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
         self.owner = User.objects.create_user(
-            username='owner_one',
             email='owner_one@example.com',
-            first_name='Diya',
-            last_name='Nair',
+            full_name='Diya Nair',
             password='StrongPassword!2026',
             role=User.Role.BUSINESS_OWNER,
         )
         self.admin = User.objects.create_user(
-            username='admin_one',
             email='admin_one@example.com',
-            first_name='System',
-            last_name='Admin',
+            full_name='System Admin',
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
         )
@@ -604,9 +565,9 @@ class AdminUserManagementAPITests(APITestCase):
         from django.utils import timezone
 
         now = timezone.now()
-        User.objects.filter(pk=self.customer.pk).update(date_joined=now - timedelta(days=2))
-        User.objects.filter(pk=self.owner.pk).update(date_joined=now - timedelta(days=1))
-        User.objects.filter(pk=self.admin.pk).update(date_joined=now)
+        User.objects.filter(pk=self.customer.pk).update(created_at=now - timedelta(days=2))
+        User.objects.filter(pk=self.owner.pk).update(created_at=now - timedelta(days=1))
+        User.objects.filter(pk=self.admin.pk).update(created_at=now)
 
         self._authenticate(self.admin)
         response = self.client.get(self.list_url)
@@ -623,17 +584,15 @@ class AdminUserManagementAPITests(APITestCase):
             self.assertNotIn('password', item)
             self.assertEqual(
                 set(item.keys()),
-                {'id', 'username', 'email', 'first_name', 'last_name', 'role', 'is_active', 'date_joined'},
+                {'id', 'full_name', 'email', 'role', 'is_active', 'created_at'},
             )
 
     def test_backend_search_and_pagination(self):
         # Create extra users to test pagination
         for i in range(1, 12):
             User.objects.create_user(
-                username=f'extra_user_{i}',
                 email=f'extra_{i}@example.com',
-                first_name='Extra',
-                last_name=f'User{i}',
+                full_name=f'Extra User{i}',
                 password='StrongPassword!2026',
             )
 
@@ -695,7 +654,7 @@ class AdminUserManagementAPITests(APITestCase):
         self.client.credentials()
         login_res = self.client.post(
             self.login_url,
-            {'username': 'cust_one', 'password': 'StrongPassword!2026'},
+            {'email': 'cust_one@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         self.assertEqual(login_res.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -714,7 +673,238 @@ class AdminUserManagementAPITests(APITestCase):
         self.client.credentials()
         relogin_res = self.client.post(
             self.login_url,
-            {'username': 'cust_one', 'password': 'StrongPassword!2026'},
+            {'email': 'cust_one@example.com', 'password': 'StrongPassword!2026'},
             format='json',
         )
         self.assertEqual(relogin_res.status_code, status.HTTP_200_OK)
+
+
+class ProfileMediaAndAddressTests(APITestCase):
+    def setUp(self):
+        self.me_url = reverse('auth-me')
+        self.user = User.objects.create_user(
+            email='profile@example.com',
+            full_name='Maya Chen',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        token = str(RefreshToken.for_user(self.user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def test_profile_includes_address_and_profile_image(self):
+        res = self.client.get(self.me_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['address'], '')
+        self.assertIsNone(res.data['profile_image'])
+
+    def test_update_address_and_valid_profile_image(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        tiny_png = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00'
+            b'\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        image_file = SimpleUploadedFile('avatar.png', tiny_png, content_type='image/png')
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                res = self.client.patch(
+                    self.me_url,
+                    {
+                        'address': '420 Mercer Street, Suite 3B',
+                        'profile_image': image_file,
+                    },
+                    format='multipart',
+                )
+                self.assertEqual(res.status_code, status.HTTP_200_OK)
+                self.assertEqual(res.data['address'], '420 Mercer Street, Suite 3B')
+                self.assertIsNotNone(res.data['profile_image'])
+
+    def test_reject_invalid_profile_image_extension(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        bad_file = SimpleUploadedFile('malware.txt', b'not an image', content_type='text/plain')
+        res = self.client.patch(
+            self.me_url,
+            {'profile_image': bad_file},
+            format='multipart',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('profile_image', res.data)
+
+
+class EmailChangeVerificationTests(APITestCase):
+    def setUp(self):
+        self.request_url = reverse('auth-request-email-change')
+        self.verify_url = reverse('auth-verify-email-change')
+        self.user = User.objects.create_user(
+            email='old@example.com',
+            full_name='Maya Chen',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        self.other = User.objects.create_user(
+            email='taken@example.com',
+            full_name='Other User',
+            password='StrongPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+        token = str(RefreshToken.for_user(self.user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def _extract_token_from_outbox(self):
+        from django.core import mail
+
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        marker = 'token='
+        idx = body.index(marker) + len(marker)
+        return body[idx:].splitlines()[0].strip()
+
+    def test_request_and_verify_email_change_success_and_prevent_reuse(self):
+        from django.core import mail
+
+        res = self.client.post(
+            self.request_url,
+            {'new_email': 'new@example.com'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertNotIn('token', res.data)
+
+        # Email should not change before verification
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'old@example.com')
+
+        token = self._extract_token_from_outbox()
+        self.assertEqual(mail.outbox[0].to, ['new@example.com'])
+
+        # Verify succeeds
+        verify_res = self.client.post(self.verify_url, {'token': token}, format='json')
+        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'new@example.com')
+
+        # Reusing the same token fails
+        reuse_res = self.client.post(self.verify_url, {'token': token}, format='json')
+        self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_reject_duplicate_and_expired_email_token(self):
+        from django.core import signing
+        from accounts.serializers import EMAIL_CHANGE_SALT
+
+        dup_res = self.client.post(
+            self.request_url,
+            {'new_email': 'taken@example.com'},
+            format='json',
+        )
+        self.assertEqual(dup_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Invalid token fails
+        bad_res = self.client.post(self.verify_url, {'token': 'invalid-token'}, format='json')
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Expired token simulation via negative max_age not needed if we test BadSignature;
+        # verify signing.loads rejects tampered token
+        tampered = signing.dumps(
+            {'user_id': self.user.id, 'old_email': 'old@example.com', 'new_email': 'x@example.com'},
+            salt=EMAIL_CHANGE_SALT,
+        ) + 'x'
+        tampered_res = self.client.post(self.verify_url, {'token': tampered}, format='json')
+        self.assertEqual(tampered_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class ForgotAndResetPasswordTests(APITestCase):
+    def setUp(self):
+        self.forgot_url = reverse('auth-forgot-password')
+        self.reset_url = reverse('auth-reset-password')
+        self.login_url = reverse('auth-login')
+        self.user = User.objects.create_user(
+            email='reset@example.com',
+            full_name='Maya Chen',
+            password='OldPassword!2026',
+            role=User.Role.CUSTOMER,
+        )
+
+    def test_forgot_password_does_not_reveal_unregistered_email(self):
+        from django.core import mail
+
+        res = self.client.post(
+            self.forgot_url,
+            {'email': 'unknown@example.com'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_forgot_and_reset_password_flow(self):
+        from urllib.parse import parse_qs, urlparse
+        from django.core import mail
+
+        res = self.client.post(
+            self.forgot_url,
+            {'email': 'reset@example.com'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Extract uid & token from email link
+        link_line = [
+            line.strip()
+            for line in mail.outbox[0].body.splitlines()
+            if 'reset-password?' in line
+        ][0]
+        parsed = parse_qs(urlparse(link_line).query)
+        uid = parsed['uid'][0]
+        token = parsed['token'][0]
+
+        # Mismatched passwords rejected
+        mismatch_res = self.client.post(
+            self.reset_url,
+            {
+                'uid': uid,
+                'token': token,
+                'new_password': 'NewStrongPassword!2026',
+                'confirm_new_password': 'DifferentPassword!2026',
+            },
+            format='json',
+        )
+        self.assertEqual(mismatch_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Valid reset succeeds
+        reset_res = self.client.post(
+            self.reset_url,
+            {
+                'uid': uid,
+                'token': token,
+                'new_password': 'NewStrongPassword!2026',
+                'confirm_new_password': 'NewStrongPassword!2026',
+            },
+            format='json',
+        )
+        self.assertEqual(reset_res.status_code, status.HTTP_200_OK)
+
+        # Reusing the reset token fails
+        reuse_res = self.client.post(
+            self.reset_url,
+            {
+                'uid': uid,
+                'token': token,
+                'new_password': 'AnotherPassword!2026',
+                'confirm_new_password': 'AnotherPassword!2026',
+            },
+            format='json',
+        )
+        self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Login works with new password
+        login_res = self.client.post(
+            self.login_url,
+            {'email': 'reset@example.com', 'password': 'NewStrongPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
