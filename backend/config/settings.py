@@ -176,3 +176,4 @@ CORS_ALLOWED_ORIGINS = [
     ).split(',')
     if origin.strip()
 ]
+REDIS_URL = os.getenv("REDIS_URL")
