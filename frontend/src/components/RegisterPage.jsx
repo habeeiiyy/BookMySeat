@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, AlertCircle } from 'lucide-react';
-import { registerUser } from '../api/auth';
+import { googleAuth, registerUser } from '../api/auth';
 import FieldError from './FieldError';
+import GoogleSignInButton from './GoogleSignInButton';
 
-export default function RegisterPage({ onSuccess }) {
+export default function RegisterPage({ onSuccess, onGoogleSuccess }) {
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -45,6 +46,24 @@ export default function RegisterPage({ onSuccess }) {
       } else if (Object.keys(errors).length === 0) {
         setGeneralError(err.message || 'Registration failed.');
       }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setGeneralError('');
+    setFieldErrors({});
+
+    try {
+      const data = await googleAuth(credential);
+      if (onGoogleSuccess) {
+        await onGoogleSuccess(data);
+      }
+    } catch (err) {
+      setGeneralError(err.message || 'Google sign-in failed.');
     } finally {
       setIsSubmitting(false);
     }
@@ -175,6 +194,20 @@ export default function RegisterPage({ onSuccess }) {
               {isSubmitting ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-surface-border" />
+            <span className="text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+              or
+            </span>
+            <div className="h-px flex-1 bg-surface-border" />
+          </div>
+
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={(msg) => setGeneralError(msg)}
+            disabled={isSubmitting}
+          />
 
           <p className="mt-6 text-center text-[13px] text-[#6E6E82]">
             Already have an account?{' '}

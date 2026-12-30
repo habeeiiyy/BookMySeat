@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Camera, Mail, MapPin, Trash2, User } from 'lucide-react';
-import { updateCurrentUser } from '../api/auth';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  Mail,
+  MapPin,
+  Trash2,
+  User,
+} from 'lucide-react';
+import { requestEmailChange, updateCurrentUser } from '../api/auth';
 import FieldError from './FieldError';
 
 export default function EditProfilePage({
@@ -21,6 +30,11 @@ export default function EditProfilePage({
   const [isSaving, setIsSaving] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const [newEmail, setNewEmail] = useState('');
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [emailSuccess, setEmailSuccess] = useState('');
+  const [emailError, setEmailError] = useState('');
 
   useEffect(() => {
     return () => {
@@ -114,6 +128,40 @@ export default function EditProfilePage({
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleEmailChangeRequest = async (e) => {
+    e.preventDefault();
+    if (isSendingEmail) return;
+
+    const cleaned = newEmail.trim();
+    if (!cleaned) {
+      setEmailError('Please enter a new email address.');
+      return;
+    }
+
+    setIsSendingEmail(true);
+    setEmailError('');
+    setEmailSuccess('');
+
+    try {
+      const res = await requestEmailChange(cleaned, accessToken);
+      setEmailSuccess(res.detail || 'Verification link sent to your new email address.');
+      setNewEmail('');
+    } catch (err) {
+      if (err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      const fieldMsg = err.fieldErrors?.new_email;
+      setEmailError(
+        (Array.isArray(fieldMsg) ? fieldMsg[0] : fieldMsg) ||
+          err.message ||
+          'Unable to send verification link.'
+      );
+    } finally {
+      setIsSendingEmail(false);
     }
   };
 
@@ -242,6 +290,64 @@ export default function EditProfilePage({
               </Link>
               <button type="submit" disabled={isSaving} className="bms-btn bms-btn--primary">
                 {isSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="bms-card mt-6">
+          <h2 className="text-[16px] leading-[22px] font-bold text-text-main">
+            Change Email Address
+          </h2>
+          <p className="mt-1 text-[13px] text-text-secondary">
+            Current email: <span className="font-medium text-text-main">{user.email}</span>. Your
+            email will only update after you open the verification link sent to the new address.
+          </p>
+
+          {emailSuccess && (
+            <div role="status" className="bms-alert bms-alert--success">
+              <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{emailSuccess}</span>
+            </div>
+          )}
+
+          {emailError && (
+            <div role="alert" className="bms-alert bms-alert--error">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{emailError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleEmailChangeRequest} className="mt-4 space-y-4" noValidate>
+            <div>
+              <label htmlFor="edit-new-email" className="bms-label">
+                New Email Address
+              </label>
+              <div className="bms-input-wrap">
+                <Mail className="bms-input-icon" aria-hidden="true" />
+                <input
+                  id="edit-new-email"
+                  name="new_email"
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => {
+                    setNewEmail(e.target.value);
+                    setEmailError('');
+                    setEmailSuccess('');
+                  }}
+                  placeholder="Enter new email address"
+                  className="bms-input bms-input--with-icon"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isSendingEmail}
+                className="bms-btn bms-btn--secondary"
+              >
+                {isSendingEmail ? 'Sending...' : 'Send Verification Link'}
               </button>
             </div>
           </form>

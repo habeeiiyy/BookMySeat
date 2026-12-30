@@ -908,3 +908,236 @@ class ForgotAndResetPasswordTests(APITestCase):
             format='json',
         )
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+
+
+class GoogleAuthAPITests(APITestCase):
+    def setUp(self):
+        self.google_url = reverse('auth-google')
+        self.login_url = reverse('auth-login')
+        self.refresh_url = reverse('auth-token-refresh')
+        self.logout_url = reverse('auth-logout')
+
+    def test_new_google_user_registration_and_jwt_refresh_logout(self):
+        import tempfile
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+
+        tiny_png = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00'
+            b'\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        mock_img_res = MagicMock()
+        mock_img_res.status_code = 200
+        mock_img_res.headers = {'content-type': 'image/png'}
+        mock_img_res.iter_content.return_value = [tiny_png]
+
+        idinfo = {
+            'iss': 'https://accounts.google.com',
+            'sub': 'google-sub-1001',
+            'email': 'newgoogle@example.com',
+            'email_verified': True,
+            'name': 'Sara Ali',
+            'picture': 'https://lh3.googleusercontent.com/avatar.png',
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(GOOGLE_CLIENT_ID='test-client-id', MEDIA_ROOT=tmp_media):
+                with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                    with patch('accounts.views.requests.get', return_value=mock_img_res):
+                        res = self.client.post(
+                            self.google_url,
+                            {'credential': 'valid-google-token'},
+                            format='json',
+                        )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+        self.assertIn('refresh', res.data)
+        self.assertEqual(res.data['user']['email'], 'newgoogle@example.com')
+        self.assertEqual(res.data['user']['full_name'], 'Sara Ali')
+        self.assertEqual(res.data['user']['role'], User.Role.CUSTOMER)
+
+        user = User.objects.get(email='newgoogle@example.com')
+        self.assertEqual(user.google_id, 'google-sub-1001')
+        self.assertFalse(user.has_usable_password())
+        self.assertTrue(bool(user.profile_image))
+
+        # Refresh and logout work with Google-issued JWTs
+        refresh_res = self.client.post(
+            self.refresh_url,
+            {'refresh': res.data['refresh']},
+            format='json',
+        )
+        self.assertEqual(refresh_res.status_code, status.HTTP_200_OK)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+        logout_res = self.client.post(
+            self.logout_url,
+            {'refresh': res.data['refresh']},
+            format='json',
+        )
+        self.assertEqual(logout_res.status_code, status.HTTP_200_OK)
+
+    def test_existing_email_password_user_links_google_without_losing_password_or_role(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        existing = User.objects.create_user(
+            email='habee@gmail.com',
+            full_name='Habee',
+            password='ExistingPassword!2026',
+            role=User.Role.BUSINESS_OWNER,
+        )
+        idinfo = {
+            'iss': 'accounts.google.com',
+            'sub': 'google-sub-habee',
+            'email': 'habee@gmail.com',
+            'email_verified': True,
+            'name': 'Different Google Name',
+        }
+
+        with override_settings(GOOGLE_CLIENT_ID='test-client-id'):
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                res = self.client.post(
+                    self.google_url,
+                    {'credential': 'valid-google-token'},
+                    format='json',
+                )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(User.objects.filter(email='habee@gmail.com').count(), 1)
+
+        existing.refresh_from_db()
+        self.assertEqual(existing.google_id, 'google-sub-habee')
+        self.assertEqual(existing.role, User.Role.BUSINESS_OWNER)
+        self.assertEqual(existing.full_name, 'Habee')
+        self.assertTrue(existing.check_password('ExistingPassword!2026'))
+
+        # Existing email/password login still works
+        pw_res = self.client.post(
+            self.login_url,
+            {'email': 'habee@gmail.com', 'password': 'ExistingPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(pw_res.status_code, status.HTTP_200_OK)
+
+    def test_existing_google_user_keeps_manual_profile_image(self):
+        import tempfile
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(GOOGLE_CLIENT_ID='test-client-id', MEDIA_ROOT=tmp_media):
+                user = User.objects.create_user(
+                    email='linked@example.com',
+                    full_name='Linked User',
+                    password='StrongPassword!2026',
+                    google_id='google-sub-linked',
+                    role=User.Role.ADMIN,
+                )
+                user.profile_image = SimpleUploadedFile(
+                    'manual.png',
+                    b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR',
+                    content_type='image/png',
+                )
+                user.save()
+                original_name = user.profile_image.name
+
+                idinfo = {
+                    'iss': 'https://accounts.google.com',
+                    'sub': 'google-sub-linked',
+                    'email': 'linked@example.com',
+                    'email_verified': True,
+                    'name': 'New Name',
+                    'picture': 'https://lh3.googleusercontent.com/other.png',
+                }
+                with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                    res = self.client.post(
+                        self.google_url,
+                        {'credential': 'valid-google-token'},
+                        format='json',
+                    )
+
+                self.assertEqual(res.status_code, status.HTTP_200_OK)
+                user.refresh_from_db()
+                self.assertEqual(user.role, User.Role.ADMIN)
+                self.assertEqual(user.profile_image.name, original_name)
+
+    def test_google_auth_rejects_invalid_unverified_and_conflicting_tokens(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        User.objects.create_user(
+            email='conflict@example.com',
+            full_name='Conflict User',
+            password='StrongPassword!2026',
+            google_id='google-sub-original',
+        )
+
+        with override_settings(GOOGLE_CLIENT_ID='test-client-id'):
+            # Invalid/expired token
+            with patch('accounts.views.id_token.verify_oauth2_token', side_effect=ValueError('bad')):
+                bad_res = self.client.post(
+                    self.google_url,
+                    {'credential': 'bad-token'},
+                    format='json',
+                )
+            self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # Unverified email
+            unverified_info = {
+                'iss': 'https://accounts.google.com',
+                'sub': 'google-sub-unverified',
+                'email': 'unverified@example.com',
+                'email_verified': False,
+            }
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=unverified_info):
+                unv_res = self.client.post(
+                    self.google_url,
+                    {'credential': 'unverified-token'},
+                    format='json',
+                )
+            self.assertEqual(unv_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # Different google_id for already-linked email
+            conflict_info = {
+                'iss': 'https://accounts.google.com',
+                'sub': 'google-sub-other',
+                'email': 'conflict@example.com',
+                'email_verified': True,
+            }
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=conflict_info):
+                conf_res = self.client.post(
+                    self.google_url,
+                    {'credential': 'conflict-token'},
+                    format='json',
+                )
+            self.assertEqual(conf_res.status_code, status.HTTP_409_CONFLICT)
+
+    def test_google_image_download_failure_does_not_fail_registration(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        idinfo = {
+            'iss': 'https://accounts.google.com',
+            'sub': 'google-sub-noimg',
+            'email': 'noimg@example.com',
+            'email_verified': True,
+            'name': 'No Img User',
+            'picture': 'https://lh3.googleusercontent.com/broken.png',
+        }
+
+        with override_settings(GOOGLE_CLIENT_ID='test-client-id'):
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                with patch('accounts.views.requests.get', side_effect=OSError('timeout')):
+                    res = self.client.post(
+                        self.google_url,
+                        {'credential': 'valid-google-token'},
+                        format='json',
+                    )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        user = User.objects.get(email='noimg@example.com')
+        self.assertFalse(bool(user.profile_image))

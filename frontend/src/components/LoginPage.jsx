@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { loginUser } from '../api/auth';
+import { googleAuth, loginUser } from '../api/auth';
 import FieldError from './FieldError';
+import GoogleSignInButton from './GoogleSignInButton';
 
 export default function LoginPage({
   onSuccess,
@@ -34,6 +35,22 @@ export default function LoginPage({
     } catch (err) {
       setFieldErrors(err.fieldErrors || {});
       setErrorMessage(err.message || 'Invalid email or password.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMessage('');
+    setFieldErrors({});
+
+    try {
+      const data = await googleAuth(credential);
+      await onSuccess(data);
+    } catch (err) {
+      setErrorMessage(err.message || 'Google sign-in failed.');
     } finally {
       setIsSubmitting(false);
     }
@@ -133,6 +150,20 @@ export default function LoginPage({
               {isSubmitting ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-surface-border" />
+            <span className="text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
+              or
+            </span>
+            <div className="h-px flex-1 bg-surface-border" />
+          </div>
+
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={(msg) => setErrorMessage(msg)}
+            disabled={isSubmitting}
+          />
 
           <p className="mt-6 text-center text-[13px] text-[#6E6E82]">
             New to BookMySeat?{' '}

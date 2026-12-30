@@ -13,7 +13,7 @@ class UserAdmin(BaseUserAdmin):
 
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
-        ('Personal info', {'fields': ('full_name', 'address', 'profile_image')}),
+        ('Personal info', {'fields': ('full_name', 'google_id', 'address', 'profile_image')}),
         ('BookMySeat Role', {'fields': ('role',)}),
         (
             'Permissions',

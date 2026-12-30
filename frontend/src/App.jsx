@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import HeroSearch from './components/HeroSearch';
 import CategorySection from './components/CategorySection';
 import BusinessGrid from './components/BusinessGrid';
+import ExplorePage from './components/ExplorePage';
 import LoginPage from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
 import ProfilePage from './components/ProfilePage';
@@ -265,6 +266,21 @@ export default function App() {
             }
           />
           <Route
+            path="/explore"
+            element={
+              <ExplorePage
+                query={query}
+                onQueryChange={setQuery}
+                businesses={businesses}
+                isLoading={isLoading}
+                apiError={apiError}
+                hasActiveFilters={hasActiveFilters}
+                onClearFilters={handleClearFilters}
+                onRetry={handleRetry}
+              />
+            }
+          />
+          <Route
             path="/login"
             element={
               currentUser ? (
@@ -284,7 +300,10 @@ export default function App() {
               currentUser ? (
                 <Navigate to="/" replace />
               ) : (
-                <RegisterPage onSuccess={handleRegisterSuccess} />
+                <RegisterPage
+                  onSuccess={handleRegisterSuccess}
+                  onGoogleSuccess={handleLoginSuccess}
+                />
               )
             }
           />

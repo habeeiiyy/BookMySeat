@@ -1,14 +1,20 @@
+from uuid import uuid4
+
+import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
+from django.core.files.base import ContentFile
 from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from rest_framework import generics, status
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -16,18 +22,22 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from config.pagination import StandardPagination
 from .permissions import IsAdminRole
 from .serializers import (
     EMAIL_CHANGE_SALT,
+    MAX_PROFILE_IMAGE_BYTES,
     AdminUserSerializer,
     ChangePasswordSerializer,
     ForgotPasswordSerializer,
+    GoogleAuthSerializer,
     LoginSerializer,
     RegisterSerializer,
     RequestEmailChangeSerializer,
     ResetPasswordSerializer,
     UserProfileSerializer,
     VerifyEmailChangeSerializer,
+    build_jwt_login_response,
 )
 
 User = get_user_model()
@@ -45,6 +55,155 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
+
+
+_IMAGE_CONTENT_TYPE_EXT = {
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+}
+
+
+def _is_valid_image_bytes(data, ext):
+    if ext == '.jpg':
+        return data.startswith(b'\xff\xd8\xff')
+    if ext == '.png':
+        return data.startswith(b'\x89PNG\r\n\x1a\n')
+    if ext == '.webp':
+        return len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP'
+    return False
+
+
+def _attach_google_profile_image(user, picture_url):
+    if not picture_url or not picture_url.startswith(('https://', 'http://')):
+        return
+    try:
+        response = requests.get(picture_url, timeout=5, stream=True)
+        if response.status_code != 200:
+            return
+        content_type = (response.headers.get('content-type') or '').split(';')[0].strip().lower()
+        ext = _IMAGE_CONTENT_TYPE_EXT.get(content_type)
+        if not ext:
+            return
+
+        chunks = []
+        total_bytes = 0
+        for chunk in response.iter_content(chunk_size=8192):
+            if not chunk:
+                continue
+            total_bytes += len(chunk)
+            if total_bytes > MAX_PROFILE_IMAGE_BYTES:
+                return
+            chunks.append(chunk)
+
+        image_bytes = b''.join(chunks)
+        if not image_bytes or not _is_valid_image_bytes(image_bytes, ext):
+            return
+
+        filename = f'google_{user.id}_{uuid4().hex[:8]}{ext}'
+        user.profile_image.save(filename, ContentFile(image_bytes), save=True)
+    except Exception:
+        # Never block Google Sign-In if downloading the optional avatar fails.
+        return
+
+
+class GoogleAuthView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            return Response(
+                {'detail': 'Google Sign-In is not configured on the server.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = GoogleAuthSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        credential = serializer.validated_data['credential']
+
+        try:
+            idinfo = id_token.verify_oauth2_token(
+                credential,
+                google_requests.Request(),
+                settings.GOOGLE_CLIENT_ID,
+            )
+        except ValueError:
+            return Response(
+                {'detail': 'Invalid or expired Google token.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if idinfo.get('iss') not in ('accounts.google.com', 'https://accounts.google.com'):
+            return Response(
+                {'detail': 'Invalid Google token issuer.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if idinfo.get('email_verified') is not True:
+            return Response(
+                {'detail': 'Google email address is not verified.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        google_sub = (idinfo.get('sub') or '').strip()
+        email = (idinfo.get('email') or '').strip().lower()
+        full_name = (idinfo.get('name') or '').strip()
+        picture_url = (idinfo.get('picture') or '').strip()
+
+        if not google_sub or not email:
+            return Response(
+                {'detail': 'Google account information is incomplete.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        is_new_or_needs_avatar = False
+
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(google_id=google_sub).first()
+            if user is not None:
+                if not user.is_active:
+                    return Response(
+                        {'detail': 'User account is disabled.'},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+                return Response(build_jwt_login_response(user), status=status.HTTP_200_OK)
+
+            user = User.objects.select_for_update().filter(email__iexact=email).first()
+            if user is not None:
+                if not user.is_active:
+                    return Response(
+                        {'detail': 'User account is disabled.'},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+                if user.google_id and user.google_id != google_sub:
+                    return Response(
+                        {'detail': 'This email is already linked to a different Google account.'},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                user.google_id = google_sub
+                user.save(update_fields=['google_id'])
+                is_new_or_needs_avatar = not bool(user.profile_image)
+            else:
+                try:
+                    user = User.objects.create_user(
+                        email=email,
+                        full_name=(full_name or email.split('@')[0])[:150],
+                        password=None,
+                        google_id=google_sub,
+                        role=User.Role.CUSTOMER,
+                    )
+                except IntegrityError:
+                    return Response(
+                        {'detail': 'An account conflict occurred. Please try signing in again.'},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                is_new_or_needs_avatar = True
+
+        if is_new_or_needs_avatar and picture_url:
+            _attach_google_profile_image(user, picture_url)
+
+        return Response(build_jwt_login_response(user), status=status.HTTP_200_OK)
 
 
 class LogoutView(APIView):
@@ -214,28 +373,10 @@ class ChangePasswordView(APIView):
         return Response({'detail': 'Password changed successfully.'}, status=status.HTTP_200_OK)
 
 
-class AdminUserPagination(PageNumberPagination):
-    page_size = 10
-    page_size_query_param = 'page_size'
-    max_page_size = 50
-
-    def get_paginated_response(self, data):
-        return Response(
-            {
-                'count': self.page.paginator.count,
-                'page': self.page.number,
-                'total_pages': self.page.paginator.num_pages,
-                'next': self.get_next_link(),
-                'previous': self.get_previous_link(),
-                'results': data,
-            }
-        )
-
-
 class AdminUserListView(generics.ListAPIView):
     serializer_class = AdminUserSerializer
     permission_classes = [IsAdminRole]
-    pagination_class = AdminUserPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         queryset = User.objects.all().order_by('-created_at', '-id')

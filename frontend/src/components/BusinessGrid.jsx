@@ -16,16 +16,6 @@ export default function BusinessGrid({
           <h2 id="businesses-heading" className="bms-section-title">
             Discover Businesses
           </h2>
-
-          {!apiError && hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onClearFilters}
-              className="bms-link-btn text-[14px]"
-            >
-              Clear Filters
-            </button>
-          )}
         </div>
 
         {isLoading ? (

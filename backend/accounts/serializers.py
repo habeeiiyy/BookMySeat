@@ -84,6 +84,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         )
 
 
+def build_jwt_login_response(user):
+    refresh = RefreshToken.for_user(user)
+    return {
+        'access': str(refresh.access_token),
+        'refresh': str(refresh),
+        'user': {
+            'id': user.id,
+            'full_name': user.full_name,
+            'email': user.email,
+            'role': user.role,
+        },
+    }
+
+
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     password = serializers.CharField(
@@ -109,18 +123,7 @@ class LoginSerializer(serializers.Serializer):
         if not user.is_active:
             raise AuthenticationFailed('User account is disabled.')
 
-        refresh = RefreshToken.for_user(user)
-
-        return {
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-            'user': {
-                'id': user.id,
-                'full_name': user.full_name,
-                'email': user.email,
-                'role': user.role,
-            },
-        }
+        return build_jwt_login_response(user)
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -230,6 +233,10 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'created_at',
         )
         read_only_fields = fields
+
+
+class GoogleAuthSerializer(serializers.Serializer):
+    credential = serializers.CharField(required=True, allow_blank=False, write_only=True)
 
 
 class RequestEmailChangeSerializer(serializers.Serializer):

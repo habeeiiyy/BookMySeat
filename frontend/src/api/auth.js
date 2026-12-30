@@ -198,6 +198,14 @@ export function loginUser(credentials) {
   });
 }
 
+export function googleAuth(credential) {
+  return apiRequest('/api/auth/google/', {
+    method: 'POST',
+    body: { credential },
+    fallbackMessage: 'Google sign-in failed. Please try again.',
+  });
+}
+
 export async function logoutUser() {
   const refresh = getRefreshToken();
   const access = getAccessToken();

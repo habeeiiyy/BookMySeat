@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import {
   approveAdminCategory,
   fetchAdminCategories,
@@ -8,6 +8,9 @@ import {
 
 export default function AdminCategoryRequests({ onAuthExpired }) {
   const [categories, setCategories] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -19,10 +22,13 @@ export default function AdminCategoryRequests({ onAuthExpired }) {
     setIsLoading(true);
     setErrorMessage('');
 
-    fetchAdminCategories({ status: 'pending', signal: controller.signal })
-      .then((list) => {
+    fetchAdminCategories({ status: 'pending', page, signal: controller.signal })
+      .then((data) => {
         if (controller.signal.aborted) return;
+        const list = Array.isArray(data) ? data : data?.results || [];
         setCategories(list);
+        setTotalCount(data?.count ?? list.length);
+        setTotalPages(Math.max(1, data?.total_pages ?? 1));
         setIsLoading(false);
       })
       .catch((err) => {
@@ -36,7 +42,7 @@ export default function AdminCategoryRequests({ onAuthExpired }) {
       });
 
     return () => controller.abort();
-  }, [onAuthExpired]);
+  }, [page, onAuthExpired]);
 
   const handleAction = async (category, shouldApprove) => {
     if (processingId) return;
@@ -133,6 +139,36 @@ export default function AdminCategoryRequests({ onAuthExpired }) {
               </div>
             </div>
           ))
+        )}
+
+        {!isLoading && categories.length > 0 && totalPages > 1 && (
+          <div className="bms-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] text-text-secondary tabular-nums">
+              Page <span className="font-semibold text-text-main">{page}</span> of{' '}
+              <span className="font-semibold text-text-main">{totalPages}</span> ({totalCount}{' '}
+              {totalCount === 1 ? 'request' : 'requests'})
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="bms-btn bms-btn--secondary py-1.5 px-3 text-[13px]"
+              >
+                <ChevronLeft size={15} aria-hidden="true" />
+                <span>Previous</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="bms-btn bms-btn--secondary py-1.5 px-3 text-[13px]"
+              >
+                <span>Next</span>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </div>
