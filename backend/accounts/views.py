@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
@@ -24,17 +25,21 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from config.pagination import StandardPagination
 from .permissions import IsAdminRole
+from .services.otp import create_otp, verify_otp
 from .serializers import (
     EMAIL_CHANGE_SALT,
     MAX_PROFILE_IMAGE_BYTES,
     AdminUserSerializer,
     ChangePasswordSerializer,
+    EmailChangeVerifyOTPSerializer,
     ForgotPasswordSerializer,
     GoogleAuthSerializer,
     LoginSerializer,
+    PasswordResetOTPConfirmSerializer,
     RegisterSerializer,
     RequestEmailChangeSerializer,
     ResetPasswordSerializer,
+    SignupVerifyOTPSerializer,
     UserProfileSerializer,
     VerifyEmailChangeSerializer,
     build_jwt_login_response,
@@ -356,6 +361,176 @@ class ResetPasswordView(APIView):
         serializer.save()
         return Response(
             {'detail': 'Password has been reset successfully. You can now sign in.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+def _send_otp_email(to_email, otp, action_label):
+    send_mail(
+        subject=f'BookMySeat — Your {action_label} OTP',
+        message=(
+            f'Your BookMySeat {action_label.lower()} verification code is: {otp}\n\n'
+            f'This code expires in {settings.OTP_EXPIRY_SECONDS // 60} minutes. '
+            'Do not share this code with anyone.'
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[to_email],
+        fail_silently=False,
+    )
+
+
+class SignupSendOTPView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+
+        try:
+            otp = create_otp('signup', email)
+        except DjangoValidationError as exc:
+            return Response(
+                {'detail': exc.message},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        _send_otp_email(email, otp, 'Account Registration')
+        return Response(
+            {'detail': 'Verification OTP sent to your email address.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+class SignupVerifyOTPView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = SignupVerifyOTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data['email']
+        otp = serializer.validated_data['otp']
+
+        try:
+            verify_otp('signup', email, otp)
+        except DjangoValidationError as exc:
+            return Response({'otp': [exc.message]}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = serializer.save()
+        return Response(
+            RegisterSerializer(user).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PasswordResetSendOTPView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is not None:
+            try:
+                otp = create_otp('password_reset', email)
+            except DjangoValidationError as exc:
+                return Response(
+                    {'detail': exc.message},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            _send_otp_email(user.email, otp, 'Password Reset')
+
+        return Response(
+            {'detail': 'If an account with that email exists, a password reset OTP has been sent.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmOTPView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetOTPConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data['email']
+        otp = serializer.validated_data['otp']
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+
+        if user is None:
+            return Response(
+                {'otp': ['OTP is expired or does not exist.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            verify_otp('password_reset', email, otp)
+        except DjangoValidationError as exc:
+            return Response({'otp': [exc.message]}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(serializer.validated_data['new_password'])
+        user.save(update_fields=['password'])
+
+        return Response(
+            {'detail': 'Password has been reset successfully. You can now sign in.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+class EmailChangeSendOTPView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = RequestEmailChangeSerializer(
+            data=request.data,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        new_email = serializer.validated_data['new_email']
+
+        try:
+            otp = create_otp('email_change', new_email)
+        except DjangoValidationError as exc:
+            return Response(
+                {'detail': exc.message},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        _send_otp_email(new_email, otp, 'Email Change')
+        return Response(
+            {'detail': 'Verification OTP sent to your new email address.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+class EmailChangeVerifyOTPView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = EmailChangeVerifyOTPSerializer(
+            data=request.data,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        new_email = serializer.validated_data['new_email']
+        otp = serializer.validated_data['otp']
+
+        try:
+            verify_otp('email_change', new_email, otp)
+        except DjangoValidationError as exc:
+            return Response({'otp': [exc.message]}, status=status.HTTP_400_BAD_REQUEST)
+
+        request.user.email = new_email
+        request.user.save(update_fields=['email'])
+
+        return Response(
+            {
+                'detail': 'Email address updated successfully.',
+                'email': request.user.email,
+            },
             status=status.HTTP_200_OK,
         )
 

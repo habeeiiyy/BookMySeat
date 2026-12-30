@@ -190,6 +190,22 @@ export function registerUser(payload) {
   });
 }
 
+export function sendSignupOTP(payload) {
+  return apiRequest('/api/auth/signup/send-otp/', {
+    method: 'POST',
+    body: payload,
+    fallbackMessage: 'Unable to send verification OTP.',
+  });
+}
+
+export function verifySignupOTP(payload) {
+  return apiRequest('/api/auth/signup/verify-otp/', {
+    method: 'POST',
+    body: payload,
+    fallbackMessage: 'OTP verification failed.',
+  });
+}
+
 export function loginUser(credentials) {
   return apiRequest('/api/auth/login/', {
     method: 'POST',
@@ -288,5 +304,43 @@ export function resetPassword(payload) {
     method: 'POST',
     body: payload,
     fallbackMessage: 'Unable to reset password.',
+  });
+}
+
+export function sendPasswordResetOTP(email) {
+  return apiRequest('/api/auth/password-reset/send-otp/', {
+    method: 'POST',
+    body: { email },
+    fallbackMessage: 'Unable to send password reset OTP.',
+  });
+}
+
+export function confirmPasswordResetOTP(payload) {
+  return apiRequest('/api/auth/password-reset/confirm/', {
+    method: 'POST',
+    body: payload,
+    fallbackMessage: 'Unable to reset password.',
+  });
+}
+
+export function sendEmailChangeOTP(newEmail, accessToken) {
+  return apiRequest('/api/auth/email-change/send-otp/', {
+    method: 'POST',
+    body: { new_email: newEmail },
+    auth: true,
+    tokenOverride: accessToken,
+    statusMessages: { 401: 'Your session has expired. Please sign in again.' },
+    fallbackMessage: 'Unable to send email verification OTP.',
+  });
+}
+
+export function verifyEmailChangeOTP(payload, accessToken) {
+  return apiRequest('/api/auth/email-change/verify-otp/', {
+    method: 'POST',
+    body: payload,
+    auth: true,
+    tokenOverride: accessToken,
+    statusMessages: { 401: 'Your session has expired. Please sign in again.' },
+    fallbackMessage: 'Email OTP verification failed.',
   });
 }

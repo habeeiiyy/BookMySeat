@@ -1141,3 +1141,207 @@ class GoogleAuthAPITests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         user = User.objects.get(email='noimg@example.com')
         self.assertFalse(bool(user.profile_image))
+
+
+class _FakeRedis:
+    """Minimal in-memory Redis mock supporting set(nx,ex), incr, expire, delete, hset, eval."""
+
+    def __init__(self):
+        self.strings = {}
+        self.hashes = {}
+
+    def set(self, key, value, nx=False, ex=None):
+        if nx and key in self.strings:
+            return False
+        self.strings[key] = str(value)
+        return True
+
+    def incr(self, key):
+        val = int(self.strings.get(key, 0)) + 1
+        self.strings[key] = str(val)
+        return val
+
+    def expire(self, key, seconds):
+        return True
+
+    def delete(self, key):
+        self.strings.pop(key, None)
+        self.hashes.pop(key, None)
+
+    def hset(self, key, mapping):
+        self.hashes[key] = {k: str(v) for k, v in mapping.items()}
+
+    def eval(self, script, numkeys, key, submitted_digest):
+        entry = self.hashes.get(key)
+        if not entry or 'digest' not in entry:
+            return -1
+        if entry['digest'] == submitted_digest:
+            self.hashes.pop(key, None)
+            return 1
+        attempts = int(entry['attempts']) - 1
+        if attempts <= 0:
+            self.hashes.pop(key, None)
+            return -2
+        entry['attempts'] = str(attempts)
+        return 0
+
+
+class OTPFlowAPITests(APITestCase):
+    def setUp(self):
+        self.fake_redis = _FakeRedis()
+        self.signup_send_url = reverse('auth-signup-send-otp')
+        self.signup_verify_url = reverse('auth-signup-verify-otp')
+        self.reset_send_url = reverse('auth-password-reset-send-otp')
+        self.reset_confirm_url = reverse('auth-password-reset-confirm')
+        self.email_send_url = reverse('auth-email-change-send-otp')
+        self.email_verify_url = reverse('auth-email-change-verify-otp')
+        self.login_url = reverse('auth-login')
+
+    def _extract_otp(self):
+        import re
+        from django.core import mail
+
+        self.assertGreaterEqual(len(mail.outbox), 1)
+        match = re.search(r'\b(\d{6})\b', mail.outbox[-1].body)
+        self.assertIsNotNone(match)
+        return match.group(1)
+
+    def test_signup_otp_send_verify_cooldown_and_max_attempts(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.test import override_settings
+
+        payload = {
+            'full_name': 'OTP Customer',
+            'email': 'otpuser@example.com',
+            'password': 'StrongPassword!2026',
+            'confirm_password': 'StrongPassword!2026',
+        }
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                send_res = self.client.post(self.signup_send_url, payload, format='json')
+                self.assertEqual(send_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(mail.outbox), 1)
+                self.assertFalse(User.objects.filter(email='otpuser@example.com').exists())
+
+                # Cooldown blocks immediate resend
+                cooldown_res = self.client.post(self.signup_send_url, payload, format='json')
+                self.assertEqual(cooldown_res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+                otp = self._extract_otp()
+
+                # Wrong OTP rejected
+                wrong_res = self.client.post(
+                    self.signup_verify_url,
+                    {**payload, 'otp': '000000' if otp != '000000' else '111111'},
+                    format='json',
+                )
+                self.assertEqual(wrong_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+                # Correct OTP creates user
+                ok_res = self.client.post(
+                    self.signup_verify_url,
+                    {**payload, 'otp': otp},
+                    format='json',
+                )
+                self.assertEqual(ok_res.status_code, status.HTTP_201_CREATED)
+                self.assertTrue(User.objects.filter(email='otpuser@example.com').exists())
+
+                # Reusing OTP fails (deleted from Redis)
+                reuse_res = self.client.post(
+                    self.signup_verify_url,
+                    {
+                        'full_name': 'OTP Customer 2',
+                        'email': 'otpuser@example.com',
+                        'password': 'StrongPassword!2026',
+                        'confirm_password': 'StrongPassword!2026',
+                        'otp': otp,
+                    },
+                    format='json',
+                )
+                self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_password_reset_otp_flow(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.test import override_settings
+
+        user = User.objects.create_user(
+            email='resetotp@example.com',
+            full_name='Reset User',
+            password='OldPassword!2026',
+        )
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                # Unknown email does not leak or send email
+                unk_res = self.client.post(
+                    self.reset_send_url,
+                    {'email': 'missing@example.com'},
+                    format='json',
+                )
+                self.assertEqual(unk_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(mail.outbox), 0)
+
+                send_res = self.client.post(
+                    self.reset_send_url,
+                    {'email': 'resetotp@example.com'},
+                    format='json',
+                )
+                self.assertEqual(send_res.status_code, status.HTTP_200_OK)
+                otp = self._extract_otp()
+
+                confirm_res = self.client.post(
+                    self.reset_confirm_url,
+                    {
+                        'email': 'resetotp@example.com',
+                        'otp': otp,
+                        'new_password': 'NewStrongPassword!2026',
+                        'confirm_new_password': 'NewStrongPassword!2026',
+                    },
+                    format='json',
+                )
+                self.assertEqual(confirm_res.status_code, status.HTTP_200_OK)
+
+        login_res = self.client.post(
+            self.login_url,
+            {'email': 'resetotp@example.com', 'password': 'NewStrongPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewStrongPassword!2026'))
+
+    def test_email_change_otp_flow(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        user = User.objects.create_user(
+            email='oldotp@example.com',
+            full_name='Email User',
+            password='StrongPassword!2026',
+        )
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                send_res = self.client.post(
+                    self.email_send_url,
+                    {'new_email': 'newotp@example.com'},
+                    format='json',
+                )
+                self.assertEqual(send_res.status_code, status.HTTP_200_OK)
+                otp = self._extract_otp()
+
+                verify_res = self.client.post(
+                    self.email_verify_url,
+                    {'new_email': 'newotp@example.com', 'otp': otp},
+                    format='json',
+                )
+                self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(verify_res.data['email'], 'newotp@example.com')
+
+        user.refresh_from_db()
+        self.assertEqual(user.email, 'newotp@example.com')

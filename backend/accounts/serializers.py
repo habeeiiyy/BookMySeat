@@ -239,6 +239,61 @@ class GoogleAuthSerializer(serializers.Serializer):
     credential = serializers.CharField(required=True, allow_blank=False, write_only=True)
 
 
+class SignupVerifyOTPSerializer(RegisterSerializer):
+    otp = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        min_length=6,
+        max_length=6,
+        write_only=True,
+    )
+
+    class Meta(RegisterSerializer.Meta):
+        fields = RegisterSerializer.Meta.fields + ('otp',)
+
+    def create(self, validated_data):
+        validated_data.pop('otp', None)
+        return super().create(validated_data)
+
+
+class PasswordResetOTPConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True)
+    otp = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        min_length=6,
+        max_length=6,
+        write_only=True,
+    )
+    new_password = serializers.CharField(
+        write_only=True,
+        required=True,
+        allow_blank=False,
+        style={'input_type': 'password'},
+    )
+    confirm_new_password = serializers.CharField(
+        write_only=True,
+        required=True,
+        allow_blank=False,
+        style={'input_type': 'password'},
+    )
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['confirm_new_password']:
+            raise serializers.ValidationError(
+                {'confirm_new_password': 'New passwords do not match.'}
+            )
+        user = User.objects.filter(email__iexact=attrs['email'], is_active=True).first()
+        try:
+            validate_password(attrs['new_password'], user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'new_password': list(exc.messages)})
+        return attrs
+
+
 class RequestEmailChangeSerializer(serializers.Serializer):
     new_email = serializers.EmailField(required=True)
 
@@ -252,6 +307,16 @@ class RequestEmailChangeSerializer(serializers.Serializer):
         if User.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError('A user with this email already exists.')
         return normalized
+
+
+class EmailChangeVerifyOTPSerializer(RequestEmailChangeSerializer):
+    otp = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        min_length=6,
+        max_length=6,
+        write_only=True,
+    )
 
 
 class VerifyEmailChangeSerializer(serializers.Serializer):
