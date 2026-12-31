@@ -3,16 +3,12 @@ from uuid import uuid4
 import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.tokens import default_token_generator
-from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from rest_framework import generics, status
@@ -27,7 +23,6 @@ from config.pagination import StandardPagination
 from .permissions import IsAdminRole
 from .services.otp import create_otp, verify_otp
 from .serializers import (
-    EMAIL_CHANGE_SALT,
     MAX_PROFILE_IMAGE_BYTES,
     AdminUserSerializer,
     ChangePasswordSerializer,
@@ -38,10 +33,8 @@ from .serializers import (
     PasswordResetOTPConfirmSerializer,
     RegisterSerializer,
     RequestEmailChangeSerializer,
-    ResetPasswordSerializer,
     SignupVerifyOTPSerializer,
     UserProfileSerializer,
-    VerifyEmailChangeSerializer,
     build_jwt_login_response,
 )
 
@@ -252,117 +245,6 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-class RequestEmailChangeView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        serializer = RequestEmailChangeSerializer(
-            data=request.data,
-            context={'request': request},
-        )
-        serializer.is_valid(raise_exception=True)
-        new_email = serializer.validated_data['new_email']
-
-        token = signing.dumps(
-            {
-                'user_id': request.user.id,
-                'old_email': request.user.email,
-                'new_email': new_email,
-            },
-            salt=EMAIL_CHANGE_SALT,
-        )
-        verify_url = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email?token={token}"
-        send_mail(
-            subject='BookMySeat — Verify your new email address',
-            message=(
-                f'Hi {request.user.full_name or request.user.email},\n\n'
-                f'Click the link below to verify your new email address ({new_email}):\n'
-                f'{verify_url}\n\n'
-                'This link expires in 1 hour. If you did not request this change, '
-                'you can safely ignore this email.'
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[new_email],
-            fail_silently=False,
-        )
-        return Response(
-            {'detail': 'Verification link sent to your new email address.'},
-            status=status.HTTP_200_OK,
-        )
-
-
-class VerifyEmailChangeView(APIView):
-    permission_classes = [AllowAny]
-
-    def post(self, request):
-        serializer = VerifyEmailChangeSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        user = serializer.validated_data['user']
-        user.email = serializer.validated_data['new_email']
-        user.save(update_fields=['email'])
-
-        return Response(
-            {
-                'detail': 'Email address updated successfully.',
-                'email': user.email,
-            },
-            status=status.HTTP_200_OK,
-        )
-
-
-class ForgotPasswordView(APIView):
-    permission_classes = [AllowAny]
-
-    def post(self, request):
-        serializer = ForgotPasswordSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        email = serializer.validated_data['email']
-
-        user = User.objects.filter(email__iexact=email, is_active=True).first()
-        if user is not None:
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-            reset_url = (
-                f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?uid={uid}&token={token}"
-            )
-            send_mail(
-                subject='BookMySeat — Reset your password',
-                message=(
-                    f'Hi {user.full_name or user.email},\n\n'
-                    'We received a request to reset your BookMySeat password. '
-                    'Click the link below to set a new password:\n'
-                    f'{reset_url}\n\n'
-                    'If you did not request a password reset, you can ignore this email.'
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-                fail_silently=False,
-            )
-
-        return Response(
-            {
-                'detail': (
-                    'If an account with that email exists, a password reset link has been sent.'
-                )
-            },
-            status=status.HTTP_200_OK,
-        )
-
-
-class ResetPasswordView(APIView):
-    permission_classes = [AllowAny]
-
-    def post(self, request):
-        serializer = ResetPasswordSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(
-            {'detail': 'Password has been reset successfully. You can now sign in.'},
-            status=status.HTTP_200_OK,
-        )
 
 
 def _send_otp_email(to_email, otp, action_label):

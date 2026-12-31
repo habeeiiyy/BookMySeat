@@ -10,9 +10,7 @@ import RegisterPage from './components/RegisterPage';
 import ProfilePage from './components/ProfilePage';
 import EditProfilePage from './components/EditProfilePage';
 import ChangePasswordPage from './components/ChangePasswordPage';
-import VerifyEmailPage from './components/VerifyEmailPage';
 import ForgotPasswordPage from './components/ForgotPasswordPage';
-import ResetPasswordPage from './components/ResetPasswordPage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
 import OwnerDashboardPage from './components/OwnerDashboardPage';
 import AdminConsolePage from './components/AdminConsolePage';
@@ -252,7 +250,6 @@ export default function App() {
         <Navbar
           currentUser={currentUser}
           businessStatus={businessStatus}
-          onExploreClick={() => scrollToSection('explore')}
           onLogoutClick={handleLogout}
         />
       )}
@@ -308,16 +305,6 @@ export default function App() {
             }
           />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route
-            path="/verify-email"
-            element={
-              <VerifyEmailPage
-                currentUser={currentUser}
-                onEmailUpdated={(updatedUser) => setCurrentUser(updatedUser)}
-              />
-            }
-          />
           <Route
             path="/profile"
             element={

@@ -182,14 +182,6 @@ export async function apiRequest(
   return data;
 }
 
-export function registerUser(payload) {
-  return apiRequest('/api/auth/register/', {
-    method: 'POST',
-    body: payload,
-    fallbackMessage: 'Registration failed. Please check your details.',
-  });
-}
-
 export function sendSignupOTP(payload) {
   return apiRequest('/api/auth/signup/send-otp/', {
     method: 'POST',
@@ -269,41 +261,6 @@ export function changePassword(payload, accessToken) {
     tokenOverride: accessToken,
     statusMessages: { 401: 'Your session has expired. Please sign in again.' },
     fallbackMessage: 'Unable to change password. Please check your details.',
-  });
-}
-
-export function requestEmailChange(newEmail, accessToken) {
-  return apiRequest('/api/auth/request-email-change/', {
-    method: 'POST',
-    body: { new_email: newEmail },
-    auth: true,
-    tokenOverride: accessToken,
-    statusMessages: { 401: 'Your session has expired. Please sign in again.' },
-    fallbackMessage: 'Unable to send verification link.',
-  });
-}
-
-export function verifyEmailChange(token) {
-  return apiRequest('/api/auth/verify-email-change/', {
-    method: 'POST',
-    body: { token },
-    fallbackMessage: 'Email verification failed.',
-  });
-}
-
-export function forgotPassword(email) {
-  return apiRequest('/api/auth/forgot-password/', {
-    method: 'POST',
-    body: { email },
-    fallbackMessage: 'Unable to process password reset request.',
-  });
-}
-
-export function resetPassword(payload) {
-  return apiRequest('/api/auth/reset-password/', {
-    method: 'POST',
-    body: payload,
-    fallbackMessage: 'Unable to reset password.',
   });
 }
 
