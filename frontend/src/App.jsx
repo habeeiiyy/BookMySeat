@@ -4,14 +4,13 @@ import Navbar from './components/Navbar';
 import HeroSearch from './components/HeroSearch';
 import CategorySection from './components/CategorySection';
 import BusinessGrid from './components/BusinessGrid';
+import ExplorePage from './components/ExplorePage';
 import LoginPage from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
 import ProfilePage from './components/ProfilePage';
 import EditProfilePage from './components/EditProfilePage';
 import ChangePasswordPage from './components/ChangePasswordPage';
-import VerifyEmailPage from './components/VerifyEmailPage';
 import ForgotPasswordPage from './components/ForgotPasswordPage';
-import ResetPasswordPage from './components/ResetPasswordPage';
 import BusinessRegisterPage from './components/BusinessRegisterPage';
 import OwnerDashboardPage from './components/OwnerDashboardPage';
 import AdminConsolePage from './components/AdminConsolePage';
@@ -251,7 +250,6 @@ export default function App() {
         <Navbar
           currentUser={currentUser}
           businessStatus={businessStatus}
-          onExploreClick={() => scrollToSection('explore')}
           onLogoutClick={handleLogout}
         />
       )}
@@ -262,6 +260,21 @@ export default function App() {
             path="/"
             element={
               isAdminUser ? <Navigate to="/admin/users" replace /> : homepageElement
+            }
+          />
+          <Route
+            path="/explore"
+            element={
+              <ExplorePage
+                query={query}
+                onQueryChange={setQuery}
+                businesses={businesses}
+                isLoading={isLoading}
+                apiError={apiError}
+                hasActiveFilters={hasActiveFilters}
+                onClearFilters={handleClearFilters}
+                onRetry={handleRetry}
+              />
             }
           />
           <Route
@@ -284,21 +297,14 @@ export default function App() {
               currentUser ? (
                 <Navigate to="/" replace />
               ) : (
-                <RegisterPage onSuccess={handleRegisterSuccess} />
+                <RegisterPage
+                  onSuccess={handleRegisterSuccess}
+                  onGoogleSuccess={handleLoginSuccess}
+                />
               )
             }
           />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route
-            path="/verify-email"
-            element={
-              <VerifyEmailPage
-                currentUser={currentUser}
-                onEmailUpdated={(updatedUser) => setCurrentUser(updatedUser)}
-              />
-            }
-          />
           <Route
             path="/profile"
             element={

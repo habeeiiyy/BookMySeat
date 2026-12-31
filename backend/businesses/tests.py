@@ -17,9 +17,9 @@ class BusinessCategoryModelTests(TestCase):
         )
 
     def test_category_defaults_and_str(self):
-        category = BusinessCategory.objects.create(name='Salon')
+        category = BusinessCategory.objects.create(name='Test Custom Category')
 
-        self.assertEqual(str(category), 'Salon')
+        self.assertEqual(str(category), 'Test Custom Category')
         self.assertTrue(category.is_active)
         self.assertFalse(category.is_launch)
         self.assertIsNone(category.approved_by)
@@ -48,7 +48,10 @@ class BusinessModelTests(TestCase):
             password='StrongPassword!2026',
             role=User.Role.BUSINESS_OWNER,
         )
-        self.category = BusinessCategory.objects.create(name='Spa & Wellness')
+        self.category, _ = BusinessCategory.objects.get_or_create(
+            name='Spa & Wellness',
+            defaults={'is_active': True},
+        )
 
     def test_business_defaults_and_str(self):
         business = Business.objects.create(
@@ -153,7 +156,10 @@ class BusinessRegistrationAPITests(APITestCase):
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
         )
-        self.active_category = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.active_category, _ = BusinessCategory.objects.get_or_create(
+            name='Salon',
+            defaults={'is_active': True},
+        )
         self.inactive_category = BusinessCategory.objects.create(name='Archived', is_active=False)
         self.valid_payload = {
             'category': self.active_category.id,
@@ -230,21 +236,43 @@ class BusinessRegistrationAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('category', response.data)
 
+    def test_customer_can_request_new_category_during_registration(self):
+        self._authenticate(self.customer)
+        payload = {
+            'requested_category_name': 'Pet Grooming',
+            'name': 'Paws & Claws',
+            'description': 'Pet grooming studio.',
+            'address': '45 Park Lane',
+            'city': 'Kochi',
+            'supports_home_service': False,
+            'requires_deposit': False,
+        }
+        response = self.client.post(self.register_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['category_name'], 'Pet Grooming')
+        self.assertFalse(response.data['category_is_active'])
+        created_cat = BusinessCategory.objects.get(name='Pet Grooming')
+        self.assertFalse(created_cat.is_active)
+        self.assertIsNone(created_cat.approved_by)
+
 
 class BusinessCategoryListAPITests(APITestCase):
     def setUp(self):
         self.categories_url = reverse('business-category-list')
 
-    def test_no_categories_created_automatically(self):
-        self.assertEqual(BusinessCategory.objects.count(), 0)
+    def test_six_launch_categories_seeded(self):
+        self.assertEqual(BusinessCategory.objects.filter(is_launch=True, is_active=True).count(), 6)
 
     def test_empty_category_list_returns_empty_response(self):
+        BusinessCategory.objects.all().delete()
         response = self.client.get(self.categories_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data, [])
 
     def test_unauthenticated_access_returns_only_active_categories(self):
+        BusinessCategory.objects.all().delete()
         salon = BusinessCategory.objects.create(name='Salon', is_active=True)
         barber = BusinessCategory.objects.create(name='Barbershop', is_active=True)
         BusinessCategory.objects.create(name='Inactive Category', is_active=False)
@@ -289,7 +317,10 @@ class BusinessSubmitAPITests(APITestCase):
             password='StrongPassword!2026',
             role=User.Role.ADMIN,
         )
-        self.category = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.category, _ = BusinessCategory.objects.get_or_create(
+            name='Salon',
+            defaults={'is_active': True},
+        )
 
     def _create_business(self, owner, biz_status=Business.Status.DRAFT):
         return Business.objects.create(
@@ -399,8 +430,14 @@ class PublicBusinessListAPITests(APITestCase):
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
-        self.salon_cat = BusinessCategory.objects.create(name='Salon', is_active=True)
-        self.spa_cat = BusinessCategory.objects.create(name='Spa & Wellness', is_active=True)
+        self.salon_cat, _ = BusinessCategory.objects.get_or_create(
+            name='Salon',
+            defaults={'is_active': True},
+        )
+        self.spa_cat, _ = BusinessCategory.objects.get_or_create(
+            name='Spa & Wellness',
+            defaults={'is_active': True},
+        )
         self.inactive_cat = BusinessCategory.objects.create(name='Hidden', is_active=False)
 
     def _create_business(
@@ -432,7 +469,8 @@ class PublicBusinessListAPITests(APITestCase):
 
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data, [])
+        self.assertEqual(response.data['count'], 0)
+        self.assertEqual(response.data['results'], [])
 
     def test_unauthenticated_returns_only_approved_active_businesses(self):
         b1 = self._create_business('First Salon', self.salon_cat, city='Kochi')
@@ -441,10 +479,14 @@ class PublicBusinessListAPITests(APITestCase):
 
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 2)
-        self.assertEqual([item['id'] for item in response.data], [b2.id, b1.id])
+        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(response.data['page'], 1)
+        self.assertEqual(response.data['total_pages'], 1)
+        results = response.data['results']
+        self.assertEqual(len(results), 2)
+        self.assertEqual([item['id'] for item in results], [b2.id, b1.id])
         self.assertEqual(
-            set(response.data[0].keys()),
+            set(results[0].keys()),
             {
                 'id',
                 'name',
@@ -456,7 +498,7 @@ class PublicBusinessListAPITests(APITestCase):
                 'requires_deposit',
             },
         )
-        self.assertEqual(response.data[0]['category_name'], 'Spa & Wellness')
+        self.assertEqual(results[0]['category_name'], 'Spa & Wellness')
 
     def test_search_category_city_and_combined_filters(self):
         kochi_salon = self._create_business(
@@ -480,30 +522,47 @@ class PublicBusinessListAPITests(APITestCase):
 
         # Search filter
         res_search = self.client.get(self.list_url, {'search': 'coloring'})
-        self.assertEqual([b['id'] for b in res_search.data], [kochi_salon.id])
+        self.assertEqual([b['id'] for b in res_search.data['results']], [kochi_salon.id])
 
         # Category filter by name
         res_cat = self.client.get(self.list_url, {'category': 'Salon'})
-        self.assertEqual(len(res_cat.data), 2)
+        self.assertEqual(len(res_cat.data['results']), 2)
 
         # Category filter by ID
         res_cat_id = self.client.get(self.list_url, {'category': str(self.spa_cat.id)})
-        self.assertEqual(len(res_cat_id.data), 1)
+        self.assertEqual(len(res_cat_id.data['results']), 1)
 
         # City filter
         res_city = self.client.get(self.list_url, {'city': 'kochi'})
-        self.assertEqual(len(res_city.data), 2)
+        self.assertEqual(len(res_city.data['results']), 2)
 
         # Combined filters
         res_combo = self.client.get(
             self.list_url, {'search': 'Aura', 'category': 'Salon', 'city': 'Kochi'}
         )
-        self.assertEqual([b['id'] for b in res_combo.data], [kochi_salon.id])
+        self.assertEqual([b['id'] for b in res_combo.data['results']], [kochi_salon.id])
 
         # No match
         res_empty = self.client.get(self.list_url, {'search': 'NonExistentStudio'})
         self.assertEqual(res_empty.status_code, status.HTTP_200_OK)
-        self.assertEqual(res_empty.data, [])
+        self.assertEqual(res_empty.data['count'], 0)
+        self.assertEqual(res_empty.data['results'], [])
+
+    def test_public_business_list_pagination(self):
+        for idx in range(1, 13):
+            self._create_business(f'Approved Studio {idx}', self.salon_cat)
+
+        page1 = self.client.get(self.list_url, {'page': 1})
+        self.assertEqual(page1.status_code, status.HTTP_200_OK)
+        self.assertEqual(page1.data['count'], 12)
+        self.assertEqual(page1.data['page'], 1)
+        self.assertEqual(page1.data['total_pages'], 2)
+        self.assertEqual(len(page1.data['results']), 10)
+
+        page2 = self.client.get(self.list_url, {'page': 2})
+        self.assertEqual(page2.status_code, status.HTTP_200_OK)
+        self.assertEqual(page2.data['page'], 2)
+        self.assertEqual(len(page2.data['results']), 2)
 
 
 class OwnerStatusAndDashboardAPITests(APITestCase):
@@ -516,7 +575,10 @@ class OwnerStatusAndDashboardAPITests(APITestCase):
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
-        self.category = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.category, _ = BusinessCategory.objects.get_or_create(
+            name='Salon',
+            defaults={'is_active': True},
+        )
 
     def _authenticate(self):
         token = str(RefreshToken.for_user(self.user).access_token)
@@ -595,7 +657,10 @@ class AdminBusinessModerationAndCategoryTests(APITestCase):
             password='StrongPassword!2026',
             role=User.Role.CUSTOMER,
         )
-        self.active_cat = BusinessCategory.objects.create(name='Salon', is_active=True)
+        self.active_cat, _ = BusinessCategory.objects.get_or_create(
+            name='Salon',
+            defaults={'is_active': True},
+        )
         self.pending_cat = BusinessCategory.objects.create(
             name='Head Spa & Hydrotherapy',
             is_active=False,
@@ -631,8 +696,8 @@ class AdminBusinessModerationAndCategoryTests(APITestCase):
         self._authenticate(self.admin)
         list_res = self.client.get(self.biz_list_url, {'status': 'pending'})
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_res.data), 1)
-        self.assertEqual(list_res.data[0]['name'], 'Saffron Studio')
+        self.assertEqual(list_res.data['count'], 1)
+        self.assertEqual(list_res.data['results'][0]['name'], 'Saffron Studio')
 
         approve_res = self.client.post(
             reverse('admin-business-approve', kwargs={'pk': self.pending_biz.id})
@@ -662,8 +727,8 @@ class AdminBusinessModerationAndCategoryTests(APITestCase):
         self._authenticate(self.admin)
         list_res = self.client.get(self.cat_list_url, {'status': 'pending'})
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_res.data), 1)
-        self.assertEqual(list_res.data[0]['name'], 'Head Spa & Hydrotherapy')
+        self.assertEqual(list_res.data['count'], 1)
+        self.assertEqual(list_res.data['results'][0]['name'], 'Head Spa & Hydrotherapy')
 
         approve_res = self.client.post(
             reverse('admin-category-approve', kwargs={'pk': self.pending_cat.id})
@@ -680,3 +745,23 @@ class AdminBusinessModerationAndCategoryTests(APITestCase):
         )
         self.assertEqual(reject_res.status_code, status.HTTP_200_OK)
         self.assertFalse(BusinessCategory.objects.filter(pk=another_cat.id).exists())
+
+    def test_approving_business_also_activates_pending_custom_category(self):
+        biz_with_pending_cat = Business.objects.create(
+            owner=self.customer,
+            category=self.pending_cat,
+            name='Hydro Studio',
+            description='Hydrotherapy.',
+            address='22 River Rd',
+            city='Kochi',
+            status=Business.Status.PENDING,
+            is_active=True,
+        )
+        self._authenticate(self.admin)
+        approve_res = self.client.post(
+            reverse('admin-business-approve', kwargs={'pk': biz_with_pending_cat.id})
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.pending_cat.refresh_from_db()
+        self.assertTrue(self.pending_cat.is_active)
+        self.assertEqual(self.pending_cat.approved_by, self.admin)

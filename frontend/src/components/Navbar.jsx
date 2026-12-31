@@ -208,16 +208,16 @@ export default function Navbar({
                 Home
               </NavLink>
               {currentUser && (
-                <Link
-                  to="/#explore"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onExploreClick();
-                  }}
-                  className="text-[14px] font-semibold text-text-secondary hover:text-brand-purple transition-colors duration-120"
+                <NavLink
+                  to="/explore"
+                  className={({ isActive }) =>
+                    `text-[14px] font-semibold transition-colors duration-120 ${
+                      isActive ? 'text-brand-purple' : 'text-text-secondary hover:text-brand-purple'
+                    }`
+                  }
                 >
                   Explore
-                </Link>
+                </NavLink>
               )}
             </nav>
           )}
@@ -327,17 +327,17 @@ export default function Navbar({
                 <span>Home</span>
               </NavLink>
 
-              <Link
-                to="/#explore"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onExploreClick();
-                }}
-                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:text-brand-purple"
+              <NavLink
+                to="/explore"
+                className={({ isActive }) =>
+                  `flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold ${
+                    isActive ? 'text-brand-purple' : 'text-text-secondary'
+                  }`
+                }
               >
                 <Compass size={20} strokeWidth={2} aria-hidden="true" />
                 <span>Explore</span>
-              </Link>
+              </NavLink>
 
               <button
                 type="button"

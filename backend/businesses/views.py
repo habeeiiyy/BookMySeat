@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsAdminRole, IsCustomer
+from config.pagination import StandardPagination
 
 from .models import Business, BusinessCategory
 from .permissions import HasApprovedBusiness
@@ -23,6 +24,7 @@ from .serializers import (
 class PublicBusinessListView(generics.ListAPIView):
     serializer_class = PublicBusinessSerializer
     permission_classes = [AllowAny]
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         queryset = (
@@ -172,6 +174,7 @@ class OwnerDashboardView(APIView):
 class AdminBusinessListView(generics.ListAPIView):
     serializer_class = AdminBusinessSerializer
     permission_classes = [IsAdminRole]
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         queryset = Business.objects.select_related('owner', 'category').order_by(
@@ -210,6 +213,12 @@ class AdminBusinessApproveView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        if business.category and not business.category.is_active:
+            business.category.is_active = True
+            business.category.approved_by = request.user
+            business.category.approved_at = timezone.now()
+            business.category.save(update_fields=['is_active', 'approved_by', 'approved_at'])
 
         business.status = Business.Status.APPROVED
         business.rejection_reason = None
@@ -261,6 +270,7 @@ class AdminBusinessRejectView(APIView):
 class AdminCategoryListView(generics.ListAPIView):
     serializer_class = AdminCategorySerializer
     permission_classes = [IsAdminRole]
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         queryset = BusinessCategory.objects.select_related('approved_by').order_by('name')

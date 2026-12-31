@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Eye, Search, Store, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Search,
+  Store,
+  X,
+} from 'lucide-react';
 import { approveAdminBusiness, fetchAdminBusinesses } from '../api/admin';
 
 const STATUS_TABS = [
@@ -20,6 +29,9 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
   const [statusFilter, setStatusFilter] = useState('pending');
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [businesses, setBusinesses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -35,11 +47,15 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
     fetchAdminBusinesses({
       status: statusFilter,
       search: activeSearch,
+      page,
       signal: controller.signal,
     })
-      .then((list) => {
+      .then((data) => {
         if (controller.signal.aborted) return;
+        const list = Array.isArray(data) ? data : data?.results || [];
         setBusinesses(list);
+        setTotalCount(data?.count ?? list.length);
+        setTotalPages(Math.max(1, data?.total_pages ?? 1));
         setIsLoading(false);
       })
       .catch((err) => {
@@ -53,10 +69,11 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
       });
 
     return () => controller.abort();
-  }, [statusFilter, activeSearch, onAuthExpired]);
+  }, [statusFilter, activeSearch, page, onAuthExpired]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    setPage(1);
     setActiveSearch(searchInput.trim());
   };
 
@@ -98,6 +115,7 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
                 type="button"
                 onClick={() => {
                   setStatusFilter(tab.id);
+                  setPage(1);
                   setSuccessMessage('');
                 }}
                 className={`rounded-[8px] px-3 py-1.5 text-[13px] font-semibold transition-colors duration-120 cursor-pointer ${
@@ -128,6 +146,7 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
                 onClick={() => {
                   setSearchInput('');
                   setActiveSearch('');
+                  setPage(1);
                 }}
                 aria-label="Clear search"
                 className="bms-input-action"
@@ -196,7 +215,14 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
                       <div className="font-medium text-text-main">{biz.owner_name || '—'}</div>
                       <div className="text-[12px] text-text-secondary">{biz.owner_email}</div>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary">{biz.category_name || '—'}</td>
+                    <td className="px-4 py-3 text-text-secondary">
+                      <span>{biz.category_name || '—'}</span>
+                      {biz.category_is_active === false && (
+                        <span className="ml-2 bms-badge bg-warning-bg text-warning-text">
+                          Pending category
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-text-secondary">{biz.city}</td>
                     <td className="px-4 py-3 capitalize">
                       <span
@@ -233,6 +259,36 @@ export default function AdminBusinessModeration({ onSelectBusiness, onAuthExpire
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {!isLoading && businesses.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-surface-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] text-text-secondary tabular-nums">
+              Page <span className="font-semibold text-text-main">{page}</span> of{' '}
+              <span className="font-semibold text-text-main">{totalPages}</span> ({totalCount}{' '}
+              {totalCount === 1 ? 'business' : 'businesses'})
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="bms-btn bms-btn--secondary py-1.5 px-3 text-[13px]"
+              >
+                <ChevronLeft size={15} aria-hidden="true" />
+                <span>Previous</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="bms-btn bms-btn--secondary py-1.5 px-3 text-[13px]"
+              >
+                <span>Next</span>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         )}
       </div>

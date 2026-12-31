@@ -4,3 +4,6 @@ djangorestframework-simplejwt==5.5.1
 django-cors-headers==4.9.0
 psycopg[binary]==3.2.13
 python-dotenv==1.2.4
+google-auth==2.63.7
+requests==2.34.2
+redis==8.2.1

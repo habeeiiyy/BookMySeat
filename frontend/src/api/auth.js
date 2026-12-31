@@ -182,11 +182,19 @@ export async function apiRequest(
   return data;
 }
 
-export function registerUser(payload) {
-  return apiRequest('/api/auth/register/', {
+export function sendSignupOTP(payload) {
+  return apiRequest('/api/auth/signup/send-otp/', {
     method: 'POST',
     body: payload,
-    fallbackMessage: 'Registration failed. Please check your details.',
+    fallbackMessage: 'Unable to send verification OTP.',
+  });
+}
+
+export function verifySignupOTP(payload) {
+  return apiRequest('/api/auth/signup/verify-otp/', {
+    method: 'POST',
+    body: payload,
+    fallbackMessage: 'OTP verification failed.',
   });
 }
 
@@ -195,6 +203,14 @@ export function loginUser(credentials) {
     method: 'POST',
     body: credentials,
     fallbackMessage: 'Login failed. Please check your credentials.',
+  });
+}
+
+export function googleAuth(credential) {
+  return apiRequest('/api/auth/google/', {
+    method: 'POST',
+    body: { credential },
+    fallbackMessage: 'Google sign-in failed. Please try again.',
   });
 }
 
@@ -248,37 +264,40 @@ export function changePassword(payload, accessToken) {
   });
 }
 
-export function requestEmailChange(newEmail, accessToken) {
-  return apiRequest('/api/auth/request-email-change/', {
+export function sendPasswordResetOTP(email) {
+  return apiRequest('/api/auth/password-reset/send-otp/', {
+    method: 'POST',
+    body: { email },
+    fallbackMessage: 'Unable to send password reset OTP.',
+  });
+}
+
+export function confirmPasswordResetOTP(payload) {
+  return apiRequest('/api/auth/password-reset/confirm/', {
+    method: 'POST',
+    body: payload,
+    fallbackMessage: 'Unable to reset password.',
+  });
+}
+
+export function sendEmailChangeOTP(newEmail, accessToken) {
+  return apiRequest('/api/auth/email-change/send-otp/', {
     method: 'POST',
     body: { new_email: newEmail },
     auth: true,
     tokenOverride: accessToken,
     statusMessages: { 401: 'Your session has expired. Please sign in again.' },
-    fallbackMessage: 'Unable to send verification link.',
+    fallbackMessage: 'Unable to send email verification OTP.',
   });
 }
 
-export function verifyEmailChange(token) {
-  return apiRequest('/api/auth/verify-email-change/', {
-    method: 'POST',
-    body: { token },
-    fallbackMessage: 'Email verification failed.',
-  });
-}
-
-export function forgotPassword(email) {
-  return apiRequest('/api/auth/forgot-password/', {
-    method: 'POST',
-    body: { email },
-    fallbackMessage: 'Unable to process password reset request.',
-  });
-}
-
-export function resetPassword(payload) {
-  return apiRequest('/api/auth/reset-password/', {
+export function verifyEmailChangeOTP(payload, accessToken) {
+  return apiRequest('/api/auth/email-change/verify-otp/', {
     method: 'POST',
     body: payload,
-    fallbackMessage: 'Unable to reset password.',
+    auth: true,
+    tokenOverride: accessToken,
+    statusMessages: { 401: 'Your session has expired. Please sign in again.' },
+    fallbackMessage: 'Email OTP verification failed.',
   });
 }

@@ -1,7 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Camera, Mail, MapPin, Trash2, User } from 'lucide-react';
-import { updateCurrentUser } from '../api/auth';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  MapPin,
+  Trash2,
+  User,
+} from 'lucide-react';
+import {
+  sendEmailChangeOTP,
+  updateCurrentUser,
+  verifyEmailChangeOTP,
+} from '../api/auth';
 import FieldError from './FieldError';
 
 export default function EditProfilePage({
@@ -21,6 +35,20 @@ export default function EditProfilePage({
   const [isSaving, setIsSaving] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const [emailStep, setEmailStep] = useState('email'); // 'email' | 'otp'
+  const [newEmail, setNewEmail] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailCooldown, setEmailCooldown] = useState(0);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [emailSuccess, setEmailSuccess] = useState('');
+  const [emailError, setEmailError] = useState('');
+
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const timer = setTimeout(() => setEmailCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [emailCooldown]);
 
   useEffect(() => {
     return () => {
@@ -114,6 +142,106 @@ export default function EditProfilePage({
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleEmailChangeRequest = async (e) => {
+    e.preventDefault();
+    if (isSendingEmail) return;
+
+    const cleaned = newEmail.trim();
+    if (!cleaned) {
+      setEmailError('Please enter a new email address.');
+      return;
+    }
+
+    setIsSendingEmail(true);
+    setEmailError('');
+    setEmailSuccess('');
+
+    try {
+      const res = await sendEmailChangeOTP(cleaned, accessToken);
+      setEmailStep('otp');
+      setEmailOtp('');
+      setEmailCooldown(60);
+      setEmailSuccess(res.detail || 'Verification OTP sent to your new email address.');
+    } catch (err) {
+      if (err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      const fieldMsg = err.fieldErrors?.new_email;
+      setEmailError(
+        (Array.isArray(fieldMsg) ? fieldMsg[0] : fieldMsg) ||
+          err.message ||
+          'Unable to send verification OTP.'
+      );
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e) => {
+    e.preventDefault();
+    if (isSendingEmail) return;
+
+    const cleanedOtp = emailOtp.trim();
+    if (!cleanedOtp) {
+      setEmailError('Please enter the 6-digit OTP.');
+      return;
+    }
+
+    setIsSendingEmail(true);
+    setEmailError('');
+    setEmailSuccess('');
+
+    try {
+      const res = await verifyEmailChangeOTP(
+        { new_email: newEmail.trim(), otp: cleanedOtp },
+        accessToken
+      );
+      onProfileUpdated({ ...user, email: res.email });
+      setEmailStep('email');
+      setNewEmail('');
+      setEmailOtp('');
+      setEmailCooldown(0);
+      setEmailSuccess(res.detail || 'Email address updated successfully.');
+    } catch (err) {
+      if (err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      const otpMsg = err.fieldErrors?.otp;
+      const emailMsg = err.fieldErrors?.new_email;
+      setEmailError(
+        (Array.isArray(otpMsg) ? otpMsg[0] : otpMsg) ||
+          (Array.isArray(emailMsg) ? emailMsg[0] : emailMsg) ||
+          err.message ||
+          'Email OTP verification failed.'
+      );
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
+
+  const handleResendEmailOtp = async () => {
+    if (isSendingEmail || emailCooldown > 0) return;
+    setIsSendingEmail(true);
+    setEmailError('');
+    setEmailSuccess('');
+
+    try {
+      const res = await sendEmailChangeOTP(newEmail.trim(), accessToken);
+      setEmailCooldown(60);
+      setEmailSuccess(res.detail || 'A new verification OTP has been sent.');
+    } catch (err) {
+      if (err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      setEmailError(err.message || 'Unable to resend OTP.');
+    } finally {
+      setIsSendingEmail(false);
     }
   };
 
@@ -245,6 +373,123 @@ export default function EditProfilePage({
               </button>
             </div>
           </form>
+        </div>
+
+        <div className="bms-card mt-6">
+          <h2 className="text-[16px] leading-[22px] font-bold text-text-main">
+            Change Email Address
+          </h2>
+          <p className="mt-1 text-[13px] text-text-secondary">
+            Current email: <span className="font-medium text-text-main">{user.email}</span>. Your
+            email will only update after you verify the 6-digit OTP sent to the new address.
+          </p>
+
+          {emailSuccess && (
+            <div role="status" className="bms-alert bms-alert--success">
+              <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{emailSuccess}</span>
+            </div>
+          )}
+
+          {emailError && (
+            <div role="alert" className="bms-alert bms-alert--error">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{emailError}</span>
+            </div>
+          )}
+
+          {emailStep === 'email' ? (
+            <form onSubmit={handleEmailChangeRequest} className="mt-4 space-y-4" noValidate>
+              <div>
+                <label htmlFor="edit-new-email" className="bms-label">
+                  New Email Address
+                </label>
+                <div className="bms-input-wrap">
+                  <Mail className="bms-input-icon" aria-hidden="true" />
+                  <input
+                    id="edit-new-email"
+                    name="new_email"
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => {
+                      setNewEmail(e.target.value);
+                      setEmailError('');
+                      setEmailSuccess('');
+                    }}
+                    placeholder="Enter new email address"
+                    className="bms-input bms-input--with-icon"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSendingEmail}
+                  className="bms-btn bms-btn--secondary"
+                >
+                  {isSendingEmail ? 'Sending OTP...' : 'Send OTP'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyEmailOtp} className="mt-4 space-y-4" noValidate>
+              <div>
+                <label htmlFor="edit-email-otp" className="bms-label">
+                  6-Digit OTP sent to {newEmail.trim()}
+                </label>
+                <div className="bms-input-wrap">
+                  <KeyRound className="bms-input-icon" aria-hidden="true" />
+                  <input
+                    id="edit-email-otp"
+                    name="otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={emailOtp}
+                    onChange={(e) => {
+                      setEmailOtp(e.target.value.replace(/\D/g, ''));
+                      setEmailError('');
+                    }}
+                    placeholder="Enter 6-digit OTP"
+                    className="bms-input bms-input--with-icon tabular-nums tracking-[0.2em]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3 text-[13px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailStep('email');
+                      setEmailError('');
+                      setEmailSuccess('');
+                    }}
+                    className="bms-link-btn"
+                  >
+                    Change email
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResendEmailOtp}
+                    disabled={isSendingEmail || emailCooldown > 0}
+                    className="bms-link-btn disabled:opacity-50"
+                  >
+                    {emailCooldown > 0 ? `Resend in ${emailCooldown}s` : 'Resend OTP'}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSendingEmail}
+                  className="bms-btn bms-btn--primary"
+                >
+                  {isSendingEmail ? 'Verifying...' : 'Verify & Update Email'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     </section>

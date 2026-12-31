@@ -31,23 +31,25 @@ export function setAdminUserBlocked(userId, shouldBlock) {
 }
 
 /**
- * Fetch businesses for admin moderation.
+ * Fetch paginated businesses for admin moderation.
  */
-export async function fetchAdminBusinesses({ status = 'pending', search = '', signal } = {}) {
+export function fetchAdminBusinesses({
+  status = 'pending',
+  search = '',
+  page = 1,
+  signal,
+} = {}) {
   const params = new URLSearchParams();
   if (status) params.set('status', status);
   if (search.trim()) params.set('search', search.trim());
+  params.set('page', String(page));
 
-  const data = await apiRequest(
-    `/api/businesses/admin/businesses/?${params.toString()}`,
-    {
-      auth: true,
-      signal,
-      networkMessage: 'Network error: Unable to load businesses.',
-      fallbackMessage: 'Unable to load businesses.',
-    }
-  );
-  return Array.isArray(data) ? data : data?.results || [];
+  return apiRequest(`/api/businesses/admin/businesses/?${params.toString()}`, {
+    auth: true,
+    signal,
+    networkMessage: 'Network error: Unable to load businesses.',
+    fallbackMessage: 'Unable to load businesses.',
+  });
 }
 
 /**
@@ -88,19 +90,19 @@ export async function rejectAdminBusiness(businessId, rejectionReason) {
 }
 
 /**
- * Fetch custom category requests for admin review.
+ * Fetch paginated custom category requests for admin review.
  */
-export async function fetchAdminCategories({ status = 'pending', signal } = {}) {
+export function fetchAdminCategories({ status = 'pending', page = 1, signal } = {}) {
   const params = new URLSearchParams();
   if (status) params.set('status', status);
+  params.set('page', String(page));
 
-  const data = await apiRequest(`/api/businesses/admin/categories/?${params.toString()}`, {
+  return apiRequest(`/api/businesses/admin/categories/?${params.toString()}`, {
     auth: true,
     signal,
     networkMessage: 'Network error: Unable to load category requests.',
     fallbackMessage: 'Unable to load category requests.',
   });
-  return Array.isArray(data) ? data : data?.results || [];
 }
 
 /**

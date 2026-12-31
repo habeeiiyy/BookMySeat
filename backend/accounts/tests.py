@@ -736,175 +736,438 @@ class ProfileMediaAndAddressTests(APITestCase):
         self.assertIn('profile_image', res.data)
 
 
-class EmailChangeVerificationTests(APITestCase):
+class GoogleAuthAPITests(APITestCase):
     def setUp(self):
-        self.request_url = reverse('auth-request-email-change')
-        self.verify_url = reverse('auth-verify-email-change')
-        self.user = User.objects.create_user(
-            email='old@example.com',
-            full_name='Maya Chen',
-            password='StrongPassword!2026',
-            role=User.Role.CUSTOMER,
-        )
-        self.other = User.objects.create_user(
-            email='taken@example.com',
-            full_name='Other User',
-            password='StrongPassword!2026',
-            role=User.Role.CUSTOMER,
-        )
-        token = str(RefreshToken.for_user(self.user).access_token)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
-
-    def _extract_token_from_outbox(self):
-        from django.core import mail
-
-        self.assertEqual(len(mail.outbox), 1)
-        body = mail.outbox[0].body
-        marker = 'token='
-        idx = body.index(marker) + len(marker)
-        return body[idx:].splitlines()[0].strip()
-
-    def test_request_and_verify_email_change_success_and_prevent_reuse(self):
-        from django.core import mail
-
-        res = self.client.post(
-            self.request_url,
-            {'new_email': 'new@example.com'},
-            format='json',
-        )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertNotIn('token', res.data)
-
-        # Email should not change before verification
-        self.user.refresh_from_db()
-        self.assertEqual(self.user.email, 'old@example.com')
-
-        token = self._extract_token_from_outbox()
-        self.assertEqual(mail.outbox[0].to, ['new@example.com'])
-
-        # Verify succeeds
-        verify_res = self.client.post(self.verify_url, {'token': token}, format='json')
-        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
-        self.user.refresh_from_db()
-        self.assertEqual(self.user.email, 'new@example.com')
-
-        # Reusing the same token fails
-        reuse_res = self.client.post(self.verify_url, {'token': token}, format='json')
-        self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_reject_duplicate_and_expired_email_token(self):
-        from django.core import signing
-        from accounts.serializers import EMAIL_CHANGE_SALT
-
-        dup_res = self.client.post(
-            self.request_url,
-            {'new_email': 'taken@example.com'},
-            format='json',
-        )
-        self.assertEqual(dup_res.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # Invalid token fails
-        bad_res = self.client.post(self.verify_url, {'token': 'invalid-token'}, format='json')
-        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # Expired token simulation via negative max_age not needed if we test BadSignature;
-        # verify signing.loads rejects tampered token
-        tampered = signing.dumps(
-            {'user_id': self.user.id, 'old_email': 'old@example.com', 'new_email': 'x@example.com'},
-            salt=EMAIL_CHANGE_SALT,
-        ) + 'x'
-        tampered_res = self.client.post(self.verify_url, {'token': tampered}, format='json')
-        self.assertEqual(tampered_res.status_code, status.HTTP_400_BAD_REQUEST)
-
-
-class ForgotAndResetPasswordTests(APITestCase):
-    def setUp(self):
-        self.forgot_url = reverse('auth-forgot-password')
-        self.reset_url = reverse('auth-reset-password')
+        self.google_url = reverse('auth-google')
         self.login_url = reverse('auth-login')
-        self.user = User.objects.create_user(
-            email='reset@example.com',
-            full_name='Maya Chen',
+        self.refresh_url = reverse('auth-token-refresh')
+        self.logout_url = reverse('auth-logout')
+
+    def test_new_google_user_registration_and_jwt_refresh_logout(self):
+        import tempfile
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+
+        tiny_png = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00'
+            b'\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        mock_img_res = MagicMock()
+        mock_img_res.status_code = 200
+        mock_img_res.headers = {'content-type': 'image/png'}
+        mock_img_res.iter_content.return_value = [tiny_png]
+
+        idinfo = {
+            'iss': 'https://accounts.google.com',
+            'sub': 'google-sub-1001',
+            'email': 'newgoogle@example.com',
+            'email_verified': True,
+            'name': 'Sara Ali',
+            'picture': 'https://lh3.googleusercontent.com/avatar.png',
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(GOOGLE_CLIENT_ID='test-client-id', MEDIA_ROOT=tmp_media):
+                with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                    with patch('accounts.views.requests.get', return_value=mock_img_res):
+                        res = self.client.post(
+                            self.google_url,
+                            {'credential': 'valid-google-token'},
+                            format='json',
+                        )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', res.data)
+        self.assertIn('refresh', res.data)
+        self.assertEqual(res.data['user']['email'], 'newgoogle@example.com')
+        self.assertEqual(res.data['user']['full_name'], 'Sara Ali')
+        self.assertEqual(res.data['user']['role'], User.Role.CUSTOMER)
+
+        user = User.objects.get(email='newgoogle@example.com')
+        self.assertEqual(user.google_id, 'google-sub-1001')
+        self.assertFalse(user.has_usable_password())
+        self.assertTrue(bool(user.profile_image))
+
+        # Refresh and logout work with Google-issued JWTs
+        refresh_res = self.client.post(
+            self.refresh_url,
+            {'refresh': res.data['refresh']},
+            format='json',
+        )
+        self.assertEqual(refresh_res.status_code, status.HTTP_200_OK)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+        logout_res = self.client.post(
+            self.logout_url,
+            {'refresh': res.data['refresh']},
+            format='json',
+        )
+        self.assertEqual(logout_res.status_code, status.HTTP_200_OK)
+
+    def test_existing_email_password_user_links_google_without_losing_password_or_role(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        existing = User.objects.create_user(
+            email='habee@gmail.com',
+            full_name='Habee',
+            password='ExistingPassword!2026',
+            role=User.Role.BUSINESS_OWNER,
+        )
+        idinfo = {
+            'iss': 'accounts.google.com',
+            'sub': 'google-sub-habee',
+            'email': 'habee@gmail.com',
+            'email_verified': True,
+            'name': 'Different Google Name',
+        }
+
+        with override_settings(GOOGLE_CLIENT_ID='test-client-id'):
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                res = self.client.post(
+                    self.google_url,
+                    {'credential': 'valid-google-token'},
+                    format='json',
+                )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(User.objects.filter(email='habee@gmail.com').count(), 1)
+
+        existing.refresh_from_db()
+        self.assertEqual(existing.google_id, 'google-sub-habee')
+        self.assertEqual(existing.role, User.Role.BUSINESS_OWNER)
+        self.assertEqual(existing.full_name, 'Habee')
+        self.assertTrue(existing.check_password('ExistingPassword!2026'))
+
+        # Existing email/password login still works
+        pw_res = self.client.post(
+            self.login_url,
+            {'email': 'habee@gmail.com', 'password': 'ExistingPassword!2026'},
+            format='json',
+        )
+        self.assertEqual(pw_res.status_code, status.HTTP_200_OK)
+
+    def test_existing_google_user_keeps_manual_profile_image(self):
+        import tempfile
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(GOOGLE_CLIENT_ID='test-client-id', MEDIA_ROOT=tmp_media):
+                user = User.objects.create_user(
+                    email='linked@example.com',
+                    full_name='Linked User',
+                    password='StrongPassword!2026',
+                    google_id='google-sub-linked',
+                    role=User.Role.ADMIN,
+                )
+                user.profile_image = SimpleUploadedFile(
+                    'manual.png',
+                    b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR',
+                    content_type='image/png',
+                )
+                user.save()
+                original_name = user.profile_image.name
+
+                idinfo = {
+                    'iss': 'https://accounts.google.com',
+                    'sub': 'google-sub-linked',
+                    'email': 'linked@example.com',
+                    'email_verified': True,
+                    'name': 'New Name',
+                    'picture': 'https://lh3.googleusercontent.com/other.png',
+                }
+                with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                    res = self.client.post(
+                        self.google_url,
+                        {'credential': 'valid-google-token'},
+                        format='json',
+                    )
+
+                self.assertEqual(res.status_code, status.HTTP_200_OK)
+                user.refresh_from_db()
+                self.assertEqual(user.role, User.Role.ADMIN)
+                self.assertEqual(user.profile_image.name, original_name)
+
+    def test_google_auth_rejects_invalid_unverified_and_conflicting_tokens(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        User.objects.create_user(
+            email='conflict@example.com',
+            full_name='Conflict User',
+            password='StrongPassword!2026',
+            google_id='google-sub-original',
+        )
+
+        with override_settings(GOOGLE_CLIENT_ID='test-client-id'):
+            # Invalid/expired token
+            with patch('accounts.views.id_token.verify_oauth2_token', side_effect=ValueError('bad')):
+                bad_res = self.client.post(
+                    self.google_url,
+                    {'credential': 'bad-token'},
+                    format='json',
+                )
+            self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # Unverified email
+            unverified_info = {
+                'iss': 'https://accounts.google.com',
+                'sub': 'google-sub-unverified',
+                'email': 'unverified@example.com',
+                'email_verified': False,
+            }
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=unverified_info):
+                unv_res = self.client.post(
+                    self.google_url,
+                    {'credential': 'unverified-token'},
+                    format='json',
+                )
+            self.assertEqual(unv_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # Different google_id for already-linked email
+            conflict_info = {
+                'iss': 'https://accounts.google.com',
+                'sub': 'google-sub-other',
+                'email': 'conflict@example.com',
+                'email_verified': True,
+            }
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=conflict_info):
+                conf_res = self.client.post(
+                    self.google_url,
+                    {'credential': 'conflict-token'},
+                    format='json',
+                )
+            self.assertEqual(conf_res.status_code, status.HTTP_409_CONFLICT)
+
+    def test_google_image_download_failure_does_not_fail_registration(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        idinfo = {
+            'iss': 'https://accounts.google.com',
+            'sub': 'google-sub-noimg',
+            'email': 'noimg@example.com',
+            'email_verified': True,
+            'name': 'No Img User',
+            'picture': 'https://lh3.googleusercontent.com/broken.png',
+        }
+
+        with override_settings(GOOGLE_CLIENT_ID='test-client-id'):
+            with patch('accounts.views.id_token.verify_oauth2_token', return_value=idinfo):
+                with patch('accounts.views.requests.get', side_effect=OSError('timeout')):
+                    res = self.client.post(
+                        self.google_url,
+                        {'credential': 'valid-google-token'},
+                        format='json',
+                    )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        user = User.objects.get(email='noimg@example.com')
+        self.assertFalse(bool(user.profile_image))
+
+
+class _FakeRedis:
+    """Minimal in-memory Redis mock supporting set(nx,ex), incr, expire, delete, hset, eval."""
+
+    def __init__(self):
+        self.strings = {}
+        self.hashes = {}
+
+    def set(self, key, value, nx=False, ex=None):
+        if nx and key in self.strings:
+            return False
+        self.strings[key] = str(value)
+        return True
+
+    def incr(self, key):
+        val = int(self.strings.get(key, 0)) + 1
+        self.strings[key] = str(val)
+        return val
+
+    def expire(self, key, seconds):
+        return True
+
+    def delete(self, key):
+        self.strings.pop(key, None)
+        self.hashes.pop(key, None)
+
+    def hset(self, key, mapping):
+        self.hashes[key] = {k: str(v) for k, v in mapping.items()}
+
+    def eval(self, script, numkeys, key, submitted_digest):
+        entry = self.hashes.get(key)
+        if not entry or 'digest' not in entry:
+            return -1
+        if entry['digest'] == submitted_digest:
+            self.hashes.pop(key, None)
+            return 1
+        attempts = int(entry['attempts']) - 1
+        if attempts <= 0:
+            self.hashes.pop(key, None)
+            return -2
+        entry['attempts'] = str(attempts)
+        return 0
+
+
+class OTPFlowAPITests(APITestCase):
+    def setUp(self):
+        self.fake_redis = _FakeRedis()
+        self.signup_send_url = reverse('auth-signup-send-otp')
+        self.signup_verify_url = reverse('auth-signup-verify-otp')
+        self.reset_send_url = reverse('auth-password-reset-send-otp')
+        self.reset_confirm_url = reverse('auth-password-reset-confirm')
+        self.email_send_url = reverse('auth-email-change-send-otp')
+        self.email_verify_url = reverse('auth-email-change-verify-otp')
+        self.login_url = reverse('auth-login')
+
+    def _extract_otp(self):
+        import re
+        from django.core import mail
+
+        self.assertGreaterEqual(len(mail.outbox), 1)
+        match = re.search(r'\b(\d{6})\b', mail.outbox[-1].body)
+        self.assertIsNotNone(match)
+        return match.group(1)
+
+    def test_signup_otp_send_verify_cooldown_and_max_attempts(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.test import override_settings
+
+        payload = {
+            'full_name': 'OTP Customer',
+            'email': 'otpuser@example.com',
+            'password': 'StrongPassword!2026',
+            'confirm_password': 'StrongPassword!2026',
+        }
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                send_res = self.client.post(self.signup_send_url, payload, format='json')
+                self.assertEqual(send_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(mail.outbox), 1)
+                self.assertFalse(User.objects.filter(email='otpuser@example.com').exists())
+
+                # Cooldown blocks immediate resend
+                cooldown_res = self.client.post(self.signup_send_url, payload, format='json')
+                self.assertEqual(cooldown_res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+                otp = self._extract_otp()
+
+                # Wrong OTP rejected
+                wrong_res = self.client.post(
+                    self.signup_verify_url,
+                    {**payload, 'otp': '000000' if otp != '000000' else '111111'},
+                    format='json',
+                )
+                self.assertEqual(wrong_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+                # Correct OTP creates user
+                ok_res = self.client.post(
+                    self.signup_verify_url,
+                    {**payload, 'otp': otp},
+                    format='json',
+                )
+                self.assertEqual(ok_res.status_code, status.HTTP_201_CREATED)
+                self.assertTrue(User.objects.filter(email='otpuser@example.com').exists())
+
+                # Reusing OTP fails (deleted from Redis)
+                reuse_res = self.client.post(
+                    self.signup_verify_url,
+                    {
+                        'full_name': 'OTP Customer 2',
+                        'email': 'otpuser@example.com',
+                        'password': 'StrongPassword!2026',
+                        'confirm_password': 'StrongPassword!2026',
+                        'otp': otp,
+                    },
+                    format='json',
+                )
+                self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_password_reset_otp_flow(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.test import override_settings
+
+        user = User.objects.create_user(
+            email='resetotp@example.com',
+            full_name='Reset User',
             password='OldPassword!2026',
-            role=User.Role.CUSTOMER,
         )
 
-    def test_forgot_password_does_not_reveal_unregistered_email(self):
-        from django.core import mail
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                # Unknown email does not leak or send email
+                unk_res = self.client.post(
+                    self.reset_send_url,
+                    {'email': 'missing@example.com'},
+                    format='json',
+                )
+                self.assertEqual(unk_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(mail.outbox), 0)
 
-        res = self.client.post(
-            self.forgot_url,
-            {'email': 'unknown@example.com'},
-            format='json',
-        )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(mail.outbox), 0)
+                send_res = self.client.post(
+                    self.reset_send_url,
+                    {'email': 'resetotp@example.com'},
+                    format='json',
+                )
+                self.assertEqual(send_res.status_code, status.HTTP_200_OK)
+                otp = self._extract_otp()
 
-    def test_forgot_and_reset_password_flow(self):
-        from urllib.parse import parse_qs, urlparse
-        from django.core import mail
+                confirm_res = self.client.post(
+                    self.reset_confirm_url,
+                    {
+                        'email': 'resetotp@example.com',
+                        'otp': otp,
+                        'new_password': 'NewStrongPassword!2026',
+                        'confirm_new_password': 'NewStrongPassword!2026',
+                    },
+                    format='json',
+                )
+                self.assertEqual(confirm_res.status_code, status.HTTP_200_OK)
 
-        res = self.client.post(
-            self.forgot_url,
-            {'email': 'reset@example.com'},
-            format='json',
-        )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(mail.outbox), 1)
-
-        # Extract uid & token from email link
-        link_line = [
-            line.strip()
-            for line in mail.outbox[0].body.splitlines()
-            if 'reset-password?' in line
-        ][0]
-        parsed = parse_qs(urlparse(link_line).query)
-        uid = parsed['uid'][0]
-        token = parsed['token'][0]
-
-        # Mismatched passwords rejected
-        mismatch_res = self.client.post(
-            self.reset_url,
-            {
-                'uid': uid,
-                'token': token,
-                'new_password': 'NewStrongPassword!2026',
-                'confirm_new_password': 'DifferentPassword!2026',
-            },
-            format='json',
-        )
-        self.assertEqual(mismatch_res.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # Valid reset succeeds
-        reset_res = self.client.post(
-            self.reset_url,
-            {
-                'uid': uid,
-                'token': token,
-                'new_password': 'NewStrongPassword!2026',
-                'confirm_new_password': 'NewStrongPassword!2026',
-            },
-            format='json',
-        )
-        self.assertEqual(reset_res.status_code, status.HTTP_200_OK)
-
-        # Reusing the reset token fails
-        reuse_res = self.client.post(
-            self.reset_url,
-            {
-                'uid': uid,
-                'token': token,
-                'new_password': 'AnotherPassword!2026',
-                'confirm_new_password': 'AnotherPassword!2026',
-            },
-            format='json',
-        )
-        self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # Login works with new password
         login_res = self.client.post(
             self.login_url,
-            {'email': 'reset@example.com', 'password': 'NewStrongPassword!2026'},
+            {'email': 'resetotp@example.com', 'password': 'NewStrongPassword!2026'},
             format='json',
         )
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewStrongPassword!2026'))
+
+    def test_email_change_otp_flow(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        user = User.objects.create_user(
+            email='oldotp@example.com',
+            full_name='Email User',
+            password='StrongPassword!2026',
+        )
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                send_res = self.client.post(
+                    self.email_send_url,
+                    {'new_email': 'newotp@example.com'},
+                    format='json',
+                )
+                self.assertEqual(send_res.status_code, status.HTTP_200_OK)
+                otp = self._extract_otp()
+
+                verify_res = self.client.post(
+                    self.email_verify_url,
+                    {'new_email': 'newotp@example.com', 'otp': otp},
+                    format='json',
+                )
+                self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(verify_res.data['email'], 'newotp@example.com')
+
+        user.refresh_from_db()
+        self.assertEqual(user.email, 'newotp@example.com')

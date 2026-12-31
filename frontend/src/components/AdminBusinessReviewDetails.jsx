@@ -128,7 +128,13 @@ export default function AdminBusinessReviewDetails({
               {business.name}
             </h2>
             <p className="mt-0.5 text-[13px] text-text-secondary">
-              {business.category_name || 'Uncategorized'} • {business.city}
+              {business.category_name || 'Uncategorized'}
+              {business.category_is_active === false && (
+                <span className="ml-2 bms-badge bg-warning-bg text-warning-text">
+                  Pending category
+                </span>
+              )}{' '}
+              • {business.city}
             </p>
           </div>
           <span

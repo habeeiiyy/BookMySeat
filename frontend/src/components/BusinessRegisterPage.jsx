@@ -7,6 +7,8 @@ import {
 } from '../api/businesses';
 import FieldError from './FieldError';
 
+const OTHER_CATEGORY_VALUE = '__other__';
+
 export default function BusinessRegisterPage({
   accessToken,
   existingDraft = null,
@@ -16,6 +18,7 @@ export default function BusinessRegisterPage({
 }) {
   const [form, setForm] = useState({
     category: '',
+    requested_category_name: '',
     name: '',
     description: '',
     address: '',
@@ -75,9 +78,15 @@ export default function BusinessRegisterPage({
 
   const validateRequired = () => {
     const errors = {};
-    const categoryId = Number(form.category);
-    if (!form.category || !Number.isInteger(categoryId) || categoryId <= 0) {
-      errors.category = ['Please select a business category.'];
+    if (form.category === OTHER_CATEGORY_VALUE) {
+      if (!form.requested_category_name.trim()) {
+        errors.requested_category_name = ['Please enter the category name you want to request.'];
+      }
+    } else {
+      const categoryId = Number(form.category);
+      if (!form.category || !Number.isInteger(categoryId) || categoryId <= 0) {
+        errors.category = ['Please select a business category.'];
+      }
     }
     if (!form.name.trim()) {
       errors.name = ['Business name is required.'];
@@ -106,18 +115,21 @@ export default function BusinessRegisterPage({
     setFieldErrors({});
 
     try {
-      const created = await registerBusiness(
-        {
-          category: Number(form.category),
-          name: form.name.trim(),
-          description: form.description.trim(),
-          address: form.address.trim(),
-          city: form.city.trim(),
-          supports_home_service: form.supports_home_service,
-          requires_deposit: form.requires_deposit,
-        },
-        accessToken
-      );
+      const payload = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        supports_home_service: form.supports_home_service,
+        requires_deposit: form.requires_deposit,
+      };
+      if (form.category === OTHER_CATEGORY_VALUE) {
+        payload.requested_category_name = form.requested_category_name.trim();
+      } else {
+        payload.category = Number(form.category);
+      }
+
+      const created = await registerBusiness(payload, accessToken);
       setCreatedBusiness(created);
       if (onBusinessUpdated) onBusinessUpdated();
     } catch (err) {
@@ -282,15 +294,13 @@ export default function BusinessRegisterPage({
                   name="category"
                   value={form.category}
                   onChange={handleChange}
-                  disabled={categoriesLoading || Boolean(categoriesError) || categories.length === 0}
+                  disabled={categoriesLoading || Boolean(categoriesError)}
                   className="bms-input"
                 >
                   {categoriesLoading ? (
                     <option value="">Loading categories...</option>
                   ) : categoriesError ? (
                     <option value="">Unable to load categories</option>
-                  ) : categories.length === 0 ? (
-                    <option value="">No active categories available</option>
                   ) : (
                     <>
                       <option value="">Select a category</option>
@@ -299,6 +309,9 @@ export default function BusinessRegisterPage({
                           {cat.name}
                         </option>
                       ))}
+                      <option value={OTHER_CATEGORY_VALUE}>
+                        Other / Request new category
+                      </option>
                     </>
                   )}
                 </select>
@@ -315,13 +328,32 @@ export default function BusinessRegisterPage({
                   </button>
                 </div>
               )}
-              {!categoriesLoading && !categoriesError && categories.length === 0 && (
-                <p className="mt-1 text-[12px] text-text-secondary">
-                  No active business categories are available right now.
-                </p>
-              )}
               <FieldError messages={fieldErrors.category} />
             </div>
+
+            {form.category === OTHER_CATEGORY_VALUE && (
+              <div>
+                <label htmlFor="biz-requested-category" className="bms-label">
+                  Requested Category Name *
+                </label>
+                <div className="bms-input-wrap">
+                  <input
+                    id="biz-requested-category"
+                    name="requested_category_name"
+                    type="text"
+                    maxLength={100}
+                    value={form.requested_category_name}
+                    onChange={handleChange}
+                    placeholder="e.g. Pet Grooming, Aesthetic Clinic"
+                    className="bms-input"
+                  />
+                </div>
+                <p className="mt-1 text-[12px] text-text-secondary">
+                  Your requested category will stay pending until reviewed by an administrator.
+                </p>
+                <FieldError messages={fieldErrors.requested_category_name} />
+              </div>
+            )}
 
             <div>
               <label htmlFor="biz-name" className="bms-label">
@@ -424,7 +456,7 @@ export default function BusinessRegisterPage({
 
             <button
               type="submit"
-              disabled={isSubmitting || categoriesLoading || !form.category || categories.length === 0}
+              disabled={isSubmitting || categoriesLoading || !form.category}
               className="bms-btn bms-btn--primary w-full"
             >
               {isSubmitting ? 'Submitting...' : 'Save Business Draft'}

@@ -6,8 +6,20 @@ from .models import Business, BusinessCategory
 class BusinessRegistrationSerializer(serializers.ModelSerializer):
     category = serializers.PrimaryKeyRelatedField(
         queryset=BusinessCategory.objects.filter(is_active=True),
-        required=True,
-        allow_null=False,
+        required=False,
+        allow_null=True,
+    )
+    requested_category_name = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        max_length=100,
+    )
+    category_name = serializers.CharField(source='category.name', read_only=True, default='')
+    category_is_active = serializers.BooleanField(
+        source='category.is_active',
+        read_only=True,
+        default=True,
     )
 
     class Meta:
@@ -16,6 +28,9 @@ class BusinessRegistrationSerializer(serializers.ModelSerializer):
             'id',
             'owner',
             'category',
+            'category_name',
+            'category_is_active',
+            'requested_category_name',
             'name',
             'description',
             'address',
@@ -29,10 +44,41 @@ class BusinessRegistrationSerializer(serializers.ModelSerializer):
         read_only_fields = (
             'id',
             'owner',
+            'category_name',
+            'category_is_active',
             'status',
             'is_active',
             'created_at',
         )
+
+    def validate(self, attrs):
+        category = attrs.get('category')
+        requested_name = (attrs.get('requested_category_name') or '').strip()
+
+        if category is None and not requested_name:
+            raise serializers.ValidationError(
+                {'category': ['Please select a category or request a new one.']}
+            )
+
+        if category is None and requested_name:
+            existing = BusinessCategory.objects.filter(name__iexact=requested_name).first()
+            if existing is not None:
+                attrs['category'] = existing
+                attrs['requested_category_name'] = ''
+            else:
+                attrs['requested_category_name'] = requested_name
+
+        return attrs
+
+    def create(self, validated_data):
+        requested_name = validated_data.pop('requested_category_name', '').strip()
+        if validated_data.get('category') is None and requested_name:
+            validated_data['category'] = BusinessCategory.objects.create(
+                name=requested_name,
+                is_active=False,
+                is_launch=False,
+            )
+        return super().create(validated_data)
 
 
 class BusinessCategorySerializer(serializers.ModelSerializer):
@@ -84,6 +130,11 @@ class OwnerBusinessDetailSerializer(serializers.ModelSerializer):
 
 class AdminBusinessSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True, default='')
+    category_is_active = serializers.BooleanField(
+        source='category.is_active',
+        read_only=True,
+        default=True,
+    )
     owner_name = serializers.CharField(source='owner.full_name', read_only=True, default='')
     owner_email = serializers.EmailField(source='owner.email', read_only=True, default='')
 
@@ -96,6 +147,7 @@ class AdminBusinessSerializer(serializers.ModelSerializer):
             'owner_email',
             'category',
             'category_name',
+            'category_is_active',
             'name',
             'description',
             'address',
