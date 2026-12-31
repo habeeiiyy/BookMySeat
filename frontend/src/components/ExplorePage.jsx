@@ -26,7 +26,7 @@ export default function ExplorePage({
           aria-label="Search businesses"
           className="mt-4"
         >
-          <div className="bms-input-wrap mt-0 max-w-[540px]">
+          <div className="bms-input-wrap mt-0 w-full">
             <Search className="bms-input-icon" aria-hidden="true" />
             <input
               type="text"
