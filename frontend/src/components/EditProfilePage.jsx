@@ -346,9 +346,21 @@ export default function EditProfilePage({
             </div>
 
             <div>
-              <label htmlFor="edit-address" className="bms-label">
-                Address
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="edit-address" className="bms-label mb-0">
+                  Address
+                </label>
+                {form.address.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, address: '' }))}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Address
+                  </button>
+                )}
+              </div>
               <div className="bms-input-wrap">
                 <MapPin className="bms-input-icon" aria-hidden="true" />
                 <input

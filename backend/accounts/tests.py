@@ -735,6 +735,50 @@ class ProfileMediaAndAddressTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('profile_image', res.data)
 
+    def test_add_edit_and_delete_address(self):
+        # Add address
+        add_res = self.client.patch(
+            self.me_url,
+            {'full_name': 'Maya Chen', 'address': '123 Main St, Kochi'},
+            format='json',
+        )
+        self.assertEqual(add_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(add_res.data['address'], '123 Main St, Kochi')
+
+        # Edit address
+        edit_res = self.client.patch(
+            self.me_url,
+            {'full_name': 'Maya Chen', 'address': '456 MG Road, Ernakulam'},
+            format='json',
+        )
+        self.assertEqual(edit_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(edit_res.data['address'], '456 MG Road, Ernakulam')
+
+        # Delete address with empty string
+        del_empty_res = self.client.patch(
+            self.me_url,
+            {'full_name': 'Maya Chen', 'address': ''},
+            format='json',
+        )
+        self.assertEqual(del_empty_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(del_empty_res.data['address'], '')
+
+        # Re-add and delete address with null
+        self.client.patch(
+            self.me_url,
+            {'full_name': 'Maya Chen', 'address': '789 Park Ave'},
+            format='json',
+        )
+        del_null_res = self.client.patch(
+            self.me_url,
+            {'full_name': 'Maya Chen', 'address': None},
+            format='json',
+        )
+        self.assertEqual(del_null_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(del_null_res.data['address'], '')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.address, '')
+
 
 class GoogleAuthAPITests(APITestCase):
     def setUp(self):

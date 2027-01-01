@@ -122,7 +122,7 @@ class LoginSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(required=True, allow_blank=False, max_length=150)
-    address = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    address = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=500)
     profile_image = serializers.FileField(required=False, allow_null=True)
 
     class Meta:
@@ -145,6 +145,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
         return cleaned
 
     def validate_address(self, value):
+        if value is None:
+            return ''
         return value.strip()
 
     def validate_profile_image(self, value):
