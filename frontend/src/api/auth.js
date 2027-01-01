@@ -120,65 +120,59 @@ export async function authFetch(url, options = {}) {
   return response;
 }
 
-/**
- * Small reusable helper for JSON / FormData API requests.
- * Preserves AbortError, 401 token-refresh handling, network errors, and fieldErrors.
- */
-export async function apiRequest(
-  path,
-  {
+export async function apiRequest(path, options = {}) {
+  // STEP 1: Read the settings (with default values)
+  const {
     method = 'GET',
-    body,
-    auth = false,
-    tokenOverride,
-    signal,
+    body,                    // data to send
+    auth = false,            // login needed?
+    tokenOverride,           // use a specific token
+    signal,                  // to cancel the request
     fallbackMessage = 'Request failed.',
     networkMessage = 'Network error: Unable to reach the server.',
-    statusMessages = {},
-    requireJson = false,
-  } = {}
-) {
-  const isFormData = body instanceof FormData;
+    statusMessages = {},     // messages per status code
+    requireJson = false,     // must the reply be JSON?
+  } = options;
+
+  // STEP 2: Prepare the request
+  const isFile = body instanceof FormData;
   const headers = { Accept: 'application/json' };
-  if (body !== undefined && !isFormData) {
+  if (body !== undefined && !isFile) {
     headers['Content-Type'] = 'application/json';
   }
-
-  const fetchOptions = {
+  const request = {
     method,
     headers,
     signal,
+    tokenOverride,
+    body: isFile ? body : JSON.stringify(body), // stays empty if there's no body
   };
-  if (body !== undefined) {
-    fetchOptions.body = isFormData ? body : JSON.stringify(body);
-  }
-  if (tokenOverride) {
-    fetchOptions.tokenOverride = tokenOverride;
-  }
 
+  // STEP 3: Send it
   const url = `${API_BASE_URL}${path}`;
   let response;
   try {
-    response = auth ? await authFetch(url, fetchOptions) : await fetch(url, fetchOptions);
-  } catch (err) {
-    if (err.name === 'AbortError' || err.status === 401) throw err;
-    const netErr = new Error(networkMessage);
-    netErr.status = 0;
-    throw netErr;
+    response = auth ? await authFetch(url, request) : await fetch(url, request);
+  } catch (error) {
+    // Cancelled or session expired: pass it on as it is
+    if (error.name === 'AbortError' || error.status === 401) throw error;
+    // Anything else: treat as a network problem
+    throw createApiError(null, networkMessage, 0);
   }
 
+  // STEP 4: Read the reply
   const data = await parseJsonSafe(response);
+
+  // STEP 5: Check for problems
   if (!response.ok) {
     const message = statusMessages[response.status] || fallbackMessage;
     throw createApiError(data, message, response.status);
   }
-
   if (requireJson && data === null) {
-    const formatErr = new Error('Invalid server response: Expected JSON data.');
-    formatErr.status = response.status;
-    throw formatErr;
+    throw createApiError(null, 'Invalid server response: Expected JSON data.', response.status);
   }
 
+  // STEP 6: Success
   return data;
 }
 
