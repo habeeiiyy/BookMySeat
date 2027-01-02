@@ -203,6 +203,11 @@ class ChangePasswordSerializer(serializers.Serializer):
             )
 
         user = self.context['request'].user
+        if user.check_password(attrs['new_password']):
+            raise serializers.ValidationError(
+                {'new_password': 'New password must be different from your current password.'}
+            )
+
         try:
             validate_password(attrs['new_password'], user=user)
         except DjangoValidationError as exc:
@@ -283,6 +288,10 @@ class PasswordResetOTPConfirmSerializer(serializers.Serializer):
                 {'confirm_new_password': 'New passwords do not match.'}
             )
         user = User.objects.filter(email__iexact=attrs['email'], is_active=True).first()
+        if user is not None and user.check_password(attrs['new_password']):
+            raise serializers.ValidationError(
+                {'new_password': 'New password must be different from your current password.'}
+            )
         try:
             validate_password(attrs['new_password'], user=user)
         except DjangoValidationError as exc:

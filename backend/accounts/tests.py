@@ -77,6 +77,31 @@ class RegisterAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('password', response.data)
 
+    def test_password_exceeding_max_length_fails(self):
+        too_long = 'A' * 127 + '!1'  # 129 characters
+        payload = {
+            **self.valid_payload,
+            'password': too_long,
+            'confirm_password': too_long,
+        }
+
+        response = self.client.post(self.register_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', response.data)
+
+    def test_password_at_max_length_succeeds(self):
+        max_len = 'A1!' + 'xB' * 62 + 'z'  # 128 characters
+        payload = {
+            **self.valid_payload,
+            'password': max_len,
+            'confirm_password': max_len,
+        }
+
+        response = self.client.post(self.register_url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
     def test_missing_required_fields_fails(self):
         response = self.client.post(self.register_url, {}, format='json')
 
@@ -498,6 +523,21 @@ class ChangePasswordAPITests(APITestCase):
                 'current_password': 'OldPassword!2026',
                 'new_password': '123',
                 'confirm_new_password': '123',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('new_password', response.data)
+
+    def test_reusing_current_password_rejected(self):
+        self._authenticate()
+        response = self.client.post(
+            self.change_password_url,
+            {
+                'current_password': 'OldPassword!2026',
+                'new_password': 'OldPassword!2026',
+                'confirm_new_password': 'OldPassword!2026',
             },
             format='json',
         )
@@ -1182,6 +1222,38 @@ class OTPFlowAPITests(APITestCase):
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
         user.refresh_from_db()
         self.assertTrue(user.check_password('NewStrongPassword!2026'))
+
+    def test_password_reset_reusing_current_password_rejected(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        User.objects.create_user(
+            email='resetreuse@example.com',
+            full_name='Reset Reuse User',
+            password='OldPassword!2026',
+        )
+
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'):
+            with patch('accounts.services.otp.redis_client', self.fake_redis):
+                self.client.post(
+                    self.reset_send_url,
+                    {'email': 'resetreuse@example.com'},
+                    format='json',
+                )
+                otp = self._extract_otp()
+
+                confirm_res = self.client.post(
+                    self.reset_confirm_url,
+                    {
+                        'email': 'resetreuse@example.com',
+                        'otp': otp,
+                        'new_password': 'OldPassword!2026',
+                        'confirm_new_password': 'OldPassword!2026',
+                    },
+                    format='json',
+                )
+                self.assertEqual(confirm_res.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn('new_password', confirm_res.data)
 
     def test_email_change_otp_flow(self):
         from unittest.mock import patch
